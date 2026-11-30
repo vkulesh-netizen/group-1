@@ -1,57 +1,121 @@
 
 @startuml HealthResearchArchitecture
-title Sleep Health Research - Overall Architecture
+
+title Sleep Health Research - Overall Architecture\nTarget Design
+
 top to bottom direction
+
 skinparam linetype ortho
 skinparam componentStyle rectangle
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam defaultFontName Arial
 
 actor "Research Analyst" as User
 
-package "Presentation Layer" {
-  component "Streamlit Frontend" as UI
+package "1. Presentation Layer" {
+    component "Streamlit Frontend" as UI
 }
 
-package "Orchestration Layer - LangGraph" {
-  component "Planner / Router\nselect()" as Router
-  component "Scope Reply" as Scope
+package "2. Orchestration Layer - LangGraph" {
+    component "Planner / Router\nselect()" as Router
+    component "Scope Reply" as Scope
+    component "Review Router\nProposed" as Review #LightBlue
 }
 
-package "Worker Layer" {
-  component "Research Worker\nresearch()" as Research
-  component "Reflective Worker\nreflect()" as Reflect
+package "3. Online Worker Layer" {
+    component "Research Worker\nresearch()" as Research
+    component "Quality Assurance Worker\nreflect()" as QA #LightGreen
 }
 
-package "Retrieval Layer" {
-  component "LangChain Retrieval Tool\nretrieve_sleep_evidence()" as RAG
-  database "In-memory ChromaDB\ncdc_sleep_v1" as DB
+package "4. Retrieval and Knowledge Layer" {
+    component "LangChain Retrieval Tool\nretrieve_sleep_evidence()" as RAG
+    database "In-memory ChromaDB\ncdc_sleep_v1" as DB
+    database "Versioned Knowledge Base\nProposed" as KB #Lavender
 }
 
-cloud "CDC About Sleep\nSource Reference" as CDC
+package "5. Offline Reflection and Adaptation\nProposed Extension" #Lavender {
+    component "Feedback Collector" as Collector
+    database "Feedback History" as History
+    component "Offline Reflective Worker" as Reflect
+    component "Adaptation Manager" as Adapt
+    component "Knowledge Validation" as Validate
+    component "Index Rebuilder" as Index
+}
 
-User --> UI : General sleep question
+cloud "CDC About Sleep" as CDC
+actor "Knowledge Reviewer" as Reviewer
+
+User --> UI : Sleep research question
 UI --> Router : Invoke workflow
-Router --> Scope : Out-of-scope request
-Router --> Research : In-scope request
-Research --> RAG : Query
+
+Router --> Scope : Outside scope
+Scope --> UI : Scope response
+Router --> Research : In scope
+
+Research --> RAG : Keyword query
 RAG --> DB : Binary-vector search
 DB --> RAG : Ranked passages
 RAG --> Research : Evidence + IDs
-Research --> Reflect : Draft + evidence
-Reflect --> Router : Reviewed result
-Router --> UI : Final response
-Scope --> UI : Scope response
+
+Research --> QA : Draft + evidence
+
+QA ..> Review : Verdict + feedback
+Review ..> UI : Supported answer or limitations
+
+Review -[#2563EB,dashed]-> Research : Revision instruction\nMaximum one retry
+
+QA -[#9333EA,dashed]-> Collector : Review outcomes
+Collector ..> History : Store de-identified feedback
+
+History ..> Reflect : Previous failures
+KB ..> Reflect : Knowledge coverage
+
+Reflect ..> Adapt : Improvement recommendations
+Adapt ..> Validate : Candidate knowledge changes
+
+Reviewer ..> Validate : Review and approve
+Validate ..> CDC : Verify source
+Validate ..> KB : Approved updates only
+
+KB ..> Index : Approved corpus
+Index ..> DB : Rebuild on workflow initialization
+
 DB ..> CDC : Source attribution
 
-note right of Router
-  Deterministic keyword and
-  personal-advice scope rules.
-  No LLM invocation.
+note right of Research
+    LangChain agent
+    Groq-hosted LLM
+    openai/gpt-oss-20b
+end note
+
+note right of QA
+    Existing reflect() function.
+    Deterministic evidence checking.
+    60% content-word overlap.
 end note
 
 note right of DB
-  Four curated paraphrases.
-  Ephemeral collection.
-  No pretrained embeddings.
+    Current implementation:
+    Four curated CDC passages.
+    Ephemeral collection.
+    Binary keyword vectors.
 end note
 
+note right of Reflect
+    Independent of online requests.
+    Analyses recurring failures
+    and knowledge gaps.
+end note
+
+legend bottom
+    |= Colour |= Meaning |
+    |<#LightGreen> | Existing reviewer as QA |
+    |<#LightBlue> | Proposed review routing |
+    |<#Lavender> | Proposed offline extension |
+    Dashed arrows indicate proposed interactions.
+endlegend
+
 @enduml
+
+

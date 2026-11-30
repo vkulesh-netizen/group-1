@@ -1,26 +1,45 @@
-@startuml
-title Reflective Worker Workflow
+
+@startuml QualityAssuranceWorkflow
+
+title Quality Assurance Worker - Workflow
+
+skinparam shadowing false
 
 start
+
 :Receive draft and retrieved evidence;
 
-if (Is the draft empty?) then (yes)
-    :Set verdict to insufficient evidence;
-    :Withhold an answer;
-else (no)
-    :Compare each draft line and citation ID
-    with its evidence record;
+if (Draft empty?) then (Yes)
 
-    if (Does every line match its evidence?) then (yes)
-        :Set verdict to evidence matched;
+    :Set verdict = insufficient evidence;
+    :Return evidence limitation;
+
+else (No)
+
+    :Compare draft claims with cited passages;
+
+    if (Every claim supported?) then (Yes)
+
+        :Set verdict = evidence matched;
         :Return cited answer;
-    else (no)
-        :Set verdict to unsupported draft;
-        :Withhold the draft;
+
+    else (No)
+
+        :Set verdict = unsupported draft;
+        :Withhold unsupported answer;
+
     endif
+
 endif
 
-:Return verdict and result to LangGraph;
+partition "Proposed Extension" #Lavender {
+
+    :Generate structured QA feedback;
+    :Record de-identified review outcome;
+    :Return verdict and feedback to Review Router;
+
+}
+
 stop
 
 @enduml

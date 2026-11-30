@@ -1,0 +1,61 @@
+
+@startuml OfflineReflectionWorkflow
+
+title Offline Reflective Worker - Proposed Workflow
+
+skinparam shadowing false
+
+start
+
+:Start offline reflection process;
+
+:Read accumulated QA feedback;
+:Read current knowledge base metadata;
+
+if (Feedback available?) then (Yes)
+
+    :Group failures by topic and error type;
+    :Identify recurring problems;
+
+else (No)
+
+    :Report no feedback available;
+    stop
+
+endif
+
+if (Recurring failure detected?) then (Yes)
+
+    :Investigate likely failure cause;
+
+else (No)
+
+    :Record findings;
+    stop
+
+endif
+
+if (Knowledge coverage gap?) then (Yes)
+
+    :Recommend additional authoritative evidence;
+
+elseif (Retrieval problem?) then (Yes)
+
+    :Recommend keyword or retrieval improvements;
+
+elseif (Draft generation problem?) then (Yes)
+
+    :Recommend research prompt improvements;
+
+else (Other)
+
+    :Recommend manual investigation;
+
+endif
+
+:Generate improvement report;
+:Submit recommendations to Adaptation Manager;
+
+stop
+
+@enduml
