@@ -2,6 +2,7 @@
 title Planner and Router Workflow (scope and next-step decisions)
 
 start
+
 :Receive research question;
 :Convert question to lowercase and identify words;
 note right: select(): scope decision
@@ -27,9 +28,12 @@ if (Contains sleep or bedtime\nand no first-person or\nmedical-advice terms?) th
         (partially supported, unsupported draft
         or insufficient evidence);
     endif
-else (no)
-    :Route to scope_reply;
-    :Return outside-scope message;
+
+else (No)
+
+    :Return scope response;
+    stop
+
 endif
 
 :Record run in JSON feedback log;

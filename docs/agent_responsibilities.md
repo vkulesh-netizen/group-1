@@ -172,3 +172,101 @@ JSON run logs:
   prompts or the support threshold), pending the team's reading of
   the professor's "offline" comment
 - Improved clinical safety review
+
+
+
+## 9. Proposed Reflection and Adaptation Extension
+
+The target architecture separates online quality assurance
+from offline reflection and long-term adaptation.
+
+### 9.1 Quality Assurance Worker
+
+The existing reflect() function in pipeline.py performs
+the online quality assurance responsibility.
+
+Responsibilities:
+- Receive the draft and retrieved evidence.
+- Check citation grounding and content-word overlap.
+- Withhold unsupported claims.
+- Return the final review verdict.
+- Proposed: produce structured failure feedback.
+
+The existing implementation uses a deterministic
+60% content-word overlap threshold.
+
+### 9.2 Review Router
+
+Status: Proposed.
+
+Responsibilities:
+- Examine the QA verdict.
+- Publish supported answers.
+- Request a revised search or draft when QA fails.
+- Limit adaptation to one additional research attempt.
+- Return evidence limitations when the retry fails.
+
+### 9.3 Feedback Collector
+
+Status: Proposed.
+
+Responsibilities:
+- Collect QA outcomes and failure categories.
+- Record evidence IDs and retry outcomes.
+- Store de-identified feedback for offline analysis.
+- Avoid retaining unnecessary personal health information.
+
+### 9.4 Offline Reflective Worker
+
+Status: Proposed.
+
+Responsibilities:
+- Read accumulated QA feedback.
+- Identify recurring failures.
+- Examine knowledge base coverage.
+- Distinguish knowledge, retrieval and drafting problems.
+- Recommend improvements for future requests.
+
+This worker operates independently of the online workflow.
+
+### 9.5 Adaptation Manager
+
+Status: Proposed.
+
+Responsibilities:
+- Receive offline reflection recommendations.
+- Coordinate knowledge, retrieval or prompt improvements.
+- Submit knowledge changes for validation.
+- Release approved changes after regression testing.
+
+### 9.6 Knowledge Validation
+
+Status: Proposed.
+
+Responsibilities:
+- Verify candidate evidence against authoritative CDC sources.
+- Require human approval before publication.
+- Reject unsupported or unverified health information.
+
+### 9.7 Versioned Knowledge Base
+
+Status: Proposed.
+
+Responsibilities:
+- Preserve approved evidence records.
+- Maintain source URLs, record IDs and version metadata.
+- Support reproducible knowledge updates.
+- Provide the approved corpus for ChromaDB initialization.
+
+### 9.8 Index Rebuilder
+
+Status: Proposed.
+
+Responsibilities:
+- Load the approved knowledge corpus.
+- Recompute the binary keyword vocabulary and vectors.
+- Rebuild the ChromaDB collection.
+- Make approved knowledge available to future requests.
+
+These extensions are architectural proposals and are not
+implemented in the current main branch.

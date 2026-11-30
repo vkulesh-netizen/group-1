@@ -2,7 +2,10 @@
 title Sleep Health Research - UML Component Diagram
 
 left to right direction
+
 skinparam componentStyle uml2
+skinparam shadowing false
+skinparam packageStyle rectangle
 
 actor "Research Analyst" as Analyst
 
@@ -82,16 +85,21 @@ note bottom of Reflect
   instruction each. Does not route.
 end note
 
-note bottom of ChromaDB
-  Collection: cdc_sleep_v1
-  Four curated CDC passages
-  Binary keyword vectors
-  In-memory storage
+note bottom of IO
+    Analyse previous failures
+    and knowledge gaps.
 end note
 
 note bottom of Logs
   schemas/feedback_log.schema.json
   exchanges, feedback, outcome
 end note
+
+legend bottom
+    Solid connection: provided interface
+    Dashed dependency: required interface
+    Lavender: proposed offline components
+    Interfaces are conceptual contracts.
+endlegend
 
 @enduml

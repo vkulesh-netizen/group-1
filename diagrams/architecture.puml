@@ -73,4 +73,14 @@ note bottom of Logs
   outcome. Not committed to git.
 end note
 
+legend bottom
+    |= Colour |= Meaning |
+    |<#LightGreen> | Existing reviewer as QA |
+    |<#LightBlue> | Proposed review routing |
+    |<#Lavender> | Proposed offline extension |
+    Dashed arrows indicate proposed interactions.
+endlegend
+
 @enduml
+
+

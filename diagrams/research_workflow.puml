@@ -1,5 +1,9 @@
-@startuml
-title Research Worker Workflow (LangChain agent)
+
+@startuml ResearchWorkerWorkflow
+
+title Research Worker - Research and Adaptation Workflow
+
+skinparam shadowing false
 
 start
 :Receive in-scope question from LangGraph;
@@ -37,3 +41,4 @@ endif
 stop
 
 @enduml
+

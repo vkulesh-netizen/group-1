@@ -1,0 +1,57 @@
+
+@startuml KnowledgeBaseAdaptation
+
+title Knowledge Base - Proposed Adaptation Workflow
+
+skinparam shadowing false
+
+start
+
+:Receive offline improvement recommendations;
+
+if (Knowledge update required?) then (Yes)
+
+    :Identify missing knowledge topic;
+    :Locate authoritative CDC information;
+    :Prepare candidate evidence record;
+    :Verify source URL and content;
+
+    if (Human reviewer approves?) then (Yes)
+
+        :Create candidate corpus version;
+        :Add approved evidence and metadata;
+
+    else (No)
+
+        :Reject candidate;
+        :Retain existing corpus;
+        stop
+
+    endif
+
+else (No)
+
+    :Prepare proposed retrieval or prompt change;
+
+endif
+
+:Build candidate configuration;
+:Run regression tests;
+
+if (Tests passed?) then (Yes)
+
+    :Publish approved configuration;
+    :Initialize workflow with updated corpus;
+    :Rebuild ephemeral ChromaDB collection;
+    :Make approved improvements available;
+
+else (No)
+
+    :Reject candidate configuration;
+    :Retain previous approved version;
+
+endif
+
+stop
+
+@enduml
