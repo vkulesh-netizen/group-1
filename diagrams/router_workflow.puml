@@ -1,21 +1,64 @@
-@startuml
-title Planner and Router Workflow
+
+@startuml RouterWorkflow
+
+title Planner / Router - Scope and Review Decisions
+
+skinparam shadowing false
 
 start
-:Receive research question;
-:Convert question to lowercase and identify words;
 
-if (Contains sleep or bedtime?) then (yes)
-    if (Contains first-person or medical-advice terms?) then (yes)
-        :Route to scope_reply;
-        :Return outside-scope message;
-    else (no)
-        :Route to research worker;
+:Receive research question;
+
+if (General sleep question?) then (Yes)
+
+    if (Personal advice or medical terms?) then (Yes)
+
+        :Return scope response;
+        stop
+
+    else (No)
+
+        :Route to Research Worker;
+
     endif
-else (no)
-    :Route to scope_reply;
-    :Return outside-scope message;
+
+else (No)
+
+    :Return scope response;
+    stop
+
 endif
 
+:Research Worker produces draft;
+:Quality Assurance reviews draft;
+
+partition "Proposed Review Routing" #LightBlue {
+
+    :Set retry_count = 0;
+
+    while (QA failed and retry_count = 0?) is (Yes)
+
+        :Generate revision instruction;
+        :Increment retry_count;
+        :Return to Research Worker;
+        :Revise search or draft;
+        :Quality Assurance reviews again;
+
+    endwhile (No)
+
+    if (Evidence matched?) then (Yes)
+
+        :Publish cited answer;
+
+    else (No)
+
+        :Return evidence limitations;
+        :Withhold unsupported claims;
+
+    endif
+
+}
+
 stop
+
 @enduml

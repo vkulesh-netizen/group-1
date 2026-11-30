@@ -1,45 +1,105 @@
-@startuml
-title Sleep Health Research - UML Sequence Diagram
+
+@startuml HealthResearchSequence
+
+title Sleep Health Research - Online Sequence\nProposed QA Adaptation
+
+skinparam shadowing false
 
 actor "Research Analyst" as Analyst
-participant Streamlit
-participant "LangGraph workflow" as Graph
-participant "Router select()" as Router
-participant "Research research()" as Research
-participant "LangChain RAG tool" as RAG
-database ChromaDB
-participant "Reflective worker reflect()" as Reflect
-participant "Scope reply" as Scope
 
-Analyst -> Streamlit: Submit question
-Streamlit -> Graph: invoke({question})
-Graph -> Router: select(state)
+participant "Streamlit" as UI
+participant "LangGraph Workflow" as Graph
+participant "Scope Router" as Router
+participant "Research Worker" as Research
+participant "LangChain Retrieval Tool" as RAG
+database "ChromaDB" as DB
+participant "Quality Assurance Worker" as QA
+participant "Review Router\nProposed" as Review
+participant "Feedback Collector\nProposed" as Collector
+database "Feedback History\nProposed" as History
 
-alt General sleep question
-    Router --> Graph: Route to research
-    Graph -> Research: research(state)
-    Research -> RAG: Retrieve evidence(question)
-    RAG -> ChromaDB: Search indexed passages
-    ChromaDB --> RAG: Matching records
-    RAG --> Research: Evidence with citation IDs
-    Research --> Graph: Evidence and extractive draft
-    Graph -> Reflect: reflect(state)
+Analyst -> UI : Submit question
+UI -> Graph : invoke(question)
+Graph -> Router : select(state)
 
-    alt Evidence matches draft
-        Reflect --> Graph: Cited answer and evidence matched
-    else No relevant evidence
-        Reflect --> Graph: Insufficient evidence; withhold answer
-    else Draft does not match evidence
-        Reflect --> Graph: Unsupported draft; withhold answer
+alt Outside scope
+
+    Router --> Graph : scope_reply
+    Graph --> UI : Scope response
+
+else In scope
+
+    Router --> Graph : research
+    Graph -> Research : research(state)
+
+    Research -> RAG : Retrieve evidence(query)
+    RAG -> DB : Vector search
+    DB --> RAG : Ranked passages
+    RAG --> Research : Evidence and IDs
+
+    opt Initial retrieval empty
+        Research -> RAG : Revised keyword query
+        RAG -> DB : Vector search
+        DB --> RAG : Matching passages
+        RAG --> Research : Evidence
     end
 
-else Outside scope or blocked personal wording
-    Router --> Graph: Route to scope_reply
-    Graph -> Scope: Create scope response
-    Scope --> Graph: Outside-scope verdict and message
+    Research --> Graph : Cited draft and evidence
+    Graph -> QA : reflect(state)
+    QA --> Graph : Verdict and answer
+
+    group Proposed online adaptation
+
+        Graph -> Collector : Record QA outcome
+        Collector -> History : Save de-identified event
+
+        Graph -> Review : route_review(state)
+
+        alt Evidence matched
+
+            Review --> Graph : Publish answer
+
+        else Evidence insufficient or unsupported
+
+            Review --> Graph : Revision instruction
+            Graph -> Research : research(revised state)
+
+            Research -> RAG : Revised search
+            RAG -> DB : Search passages
+            DB --> RAG : Evidence
+            RAG --> Research : Evidence and IDs
+
+            Research --> Graph : Revised draft
+            Graph -> QA : Review revised draft
+            QA --> Graph : Final verdict
+
+            Graph -> Collector : Record final QA outcome
+            Collector -> History : Save feedback
+
+            alt Evidence matched
+
+                Graph -> Graph : Accept cited answer
+
+            else Still unsupported
+
+                Graph -> Graph : Withhold unsupported claims\nReturn evidence limitations
+
+            end
+
+        end
+
+    end
+
+    Graph --> UI : Final workflow state
+
 end
 
-Graph --> Streamlit: Final workflow state
-Streamlit --> Analyst: Display verdict and response
+UI --> Analyst : Display response and verdict
+
+note over Collector, History
+    Proposed feedback collection.
+    Offline analysis is not executed
+    during this user request.
+end note
 
 @enduml

@@ -1,83 +1,141 @@
 
-@startuml title
-title Sleep Health Research - UML Component Diagram
+
+@startuml HealthResearchComponents
+
+title Sleep Health Research - UML Component Diagram\nTarget Design
 
 left to right direction
+
 skinparam componentStyle uml2
+skinparam shadowing false
+skinparam packageStyle rectangle
 
 actor "Research Analyst" as Analyst
 
-component Streamlit
-component "LangGraph router" as Router
-component "Research worker" as Research
-component "Reflective worker" as Reflect
-component "LangChain RAG tool" as RAG
-database ChromaDB
+package "Presentation" {
+    component "Streamlit" as UI
+}
 
-' Added component
-component "Scope Reply" as Scope
+package "Orchestration" {
+    component "LangGraph Workflow" as Graph
+    component "Scope Router" as Router
+    component "Scope Reply" as Scope
+    component "Review Router\nProposed" as Review #LightBlue
+}
 
-' Original connections with data labels
-Analyst --> Streamlit : Health inquiry
-Streamlit ..> Router : Question
-Router ..> Research : Supported question
-Research ..> Reflect : Draft + evidence
-Research ..> RAG : Search query
-RAG ..> ChromaDB : Vector search
+package "Online Workers" {
+    component "Research Worker" as Research
+    component "Quality Assurance Worker" as QA #LightGreen
+}
 
-' Additional connections
-Router ..> Scope : Out-of-scope question
-Scope --> Streamlit : Scope message
-ChromaDB --> RAG : Relevant passages
-RAG --> Research : Evidence + source IDs
-Reflect --> Router : Verdict + answer
-Router --> Streamlit : Final response
+package "Retrieval" {
+    component "LangChain Retrieval Tool" as RAG
+    database "ChromaDB" as DB
+}
 
-' Added UML interfaces
+package "Offline Extension - Proposed" #Lavender {
+    component "Feedback Collector" as Collector
+    database "Feedback History" as History
+    component "Offline Reflective Worker" as Reflect
+    component "Adaptation Manager" as Adapt
+    component "Knowledge Validator" as Validate
+    database "Knowledge Base" as KB
+    component "Index Rebuilder" as Index
+}
+
 interface "IWorkflow" as IW
+interface "IRouting" as IS
+interface "IScopeReply" as ISR
 interface "IResearch" as IR
-interface "IReflection" as IF
+interface "IQualityAssurance" as IQ
+interface "IReviewRouting" as IRR
 interface "IRetrieval" as IRT
 interface "IVectorSearch" as IV
 
-Router - IW
+interface "IFeedbackLog" as IFL
+interface "IFeedbackHistory" as IFH
+interface "IOfflineReflection" as IO
+interface "IAdaptation" as IA
+interface "IKnowledgeValidation" as IKV
+interface "IKnowledgeStorage" as IKS
+interface "IIndexManagement" as IIM
+
+Analyst --> UI
+
+Graph - IW
+UI ..> IW : requires
+
+Router - IS
+Graph ..> IS : requires
+
+Scope - ISR
+Graph ..> ISR : requires
+
 Research - IR
-Reflect - IF
+Graph ..> IR : requires
+
+QA - IQ
+Graph ..> IQ : requires
+
+Review - IRR
+Graph ..> IRR : proposed
+
 RAG - IRT
-ChromaDB - IV
+Research ..> IRT : requires
 
-' Component responsibilities
-note right of Router
-  Planner / Router
-  Function: select()
-  Classifies and routes questions.
+DB - IV
+RAG ..> IV : requires
+
+Collector - IFL
+Graph ..> IFL : proposed
+
+History - IFH
+Collector ..> IFH
+Reflect ..> IFH
+
+Reflect - IO
+Adapt ..> IO
+
+Adapt - IA
+
+Validate - IKV
+Adapt ..> IKV
+
+KB - IKS
+Reflect ..> IKS
+Adapt ..> IKS
+Index ..> IKS
+
+Index - IIM
+Adapt ..> IIM
+
+Index ..> DB : rebuild at initialization
+
+note bottom of IQ
+    Existing reflect(state)
+    Proposed structured feedback
 end note
 
-note right of Research
-  Research Worker
-  Function: research()
-  Retrieves evidence and
-  creates an extractive draft.
+note bottom of IR
+    Existing research(state)
+    Proposed revision instruction
 end note
 
-note right of Reflect
-  Reflective Worker
-  Function: reflect()
-  Checks evidence grounding
-  and returns a verdict.
+note bottom of IO
+    Analyse previous failures
+    and knowledge gaps.
 end note
 
-note bottom of ChromaDB
-  Collection: cdc_sleep_v1
-  Four curated CDC passages
-  Binary keyword vectors
-  In-memory storage
+note bottom of IKS
+    Versioned approved evidence.
+    Proposed persistent storage.
 end note
 
-note bottom of IW
-  Conceptual workflow interface.
-  Implemented through LangGraph
-  graph invocation.
-end note
+legend bottom
+    Solid connection: provided interface
+    Dashed dependency: required interface
+    Lavender: proposed offline components
+    Interfaces are conceptual contracts.
+endlegend
 
 @enduml
