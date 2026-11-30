@@ -1,111 +1,76 @@
-
 @startuml HealthResearchArchitecture
-
-title Sleep Health Research - Overall Architecture\nTarget Design
-
+title Sleep Health Research - Overall Architecture (reflection and adaptation)
 top to bottom direction
-
-skinparam linetype ortho
 skinparam componentStyle rectangle
-skinparam shadowing false
 skinparam packageStyle rectangle
-skinparam defaultFontName Arial
 
 actor "Research Analyst" as User
 
-package "1. Presentation Layer" {
-    component "Streamlit Frontend" as UI
+package "Presentation Layer" {
+  component "Streamlit Frontend\napp.py" as UI
 }
 
-package "2. Orchestration Layer - LangGraph" {
-    component "Planner / Router\nselect()" as Router
-    component "Scope Reply" as Scope
-    component "Review Router\nProposed" as Review #LightBlue
+package "Orchestration Layer - LangGraph (pipeline.py)" {
+  component "Planner / Router\nselect()  scope check\nroute_after_review()  next step" as Router
+  component "Scope Reply" as Scope
+  component "Publish /\nReport Limits" as Final
 }
 
-package "3. Online Worker Layer" {
-    component "Research Worker\nresearch()" as Research
-    component "Quality Assurance Worker\nreflect()" as QA #LightGreen
+package "Agent Layer (workers)" {
+  component "Research Worker\nresearch_agent.py\nLangChain agent" as Research
+  component "Reflective Worker\nreflect_agent.py\ndeterministic reviewer" as Reflect
 }
 
-package "4. Retrieval and Knowledge Layer" {
-    component "LangChain Retrieval Tool\nretrieve_sleep_evidence()" as RAG
-    database "In-memory ChromaDB\ncdc_sleep_v1" as DB
-    database "Versioned Knowledge Base\nProposed" as KB #Lavender
+package "Tool Layer" {
+  component "Retrieval Tool\nretrieve_sleep_evidence()\ntools.py" as RAG
+  database "In-memory ChromaDB\ncdc_sleep_v1" as DB
+  component "Feedback Logger\nfeedback_log.py" as Logger
+  database "JSON logs\nlogs/run-*.json" as Logs
 }
 
-package "5. Offline Reflection and Adaptation\nProposed Extension" #Lavender {
-    component "Feedback Collector" as Collector
-    database "Feedback History" as History
-    component "Offline Reflective Worker" as Reflect
-    component "Adaptation Manager" as Adapt
-    component "Knowledge Validation" as Validate
-    component "Index Rebuilder" as Index
-}
+cloud "Groq LLM\nopenai/gpt-oss-20b" as LLM
+cloud "CDC About Sleep\nSource Reference" as CDC
 
-cloud "CDC About Sleep" as CDC
-actor "Knowledge Reviewer" as Reviewer
-
-User --> UI : Sleep research question
-UI --> Router : Invoke workflow
-
-Router --> Scope : Outside scope
-Scope --> UI : Scope response
-Router --> Research : In scope
-
+User --> UI : General sleep question
+UI --> Router : invoke({question})
+Router --> Scope : Out of scope
+Router --> Research : In scope (attempt 0)
+Research --> LLM : Prompt + tool results
 Research --> RAG : Keyword query
 RAG --> DB : Binary-vector search
-DB --> RAG : Ranked passages
-RAG --> Research : Evidence + IDs
-
-Research --> QA : Draft + evidence
-
-QA ..> Review : Verdict + feedback
-Review ..> UI : Supported answer or limitations
-
-Review -[#2563EB,dashed]-> Research : Revision instruction\nMaximum one retry
-
-QA -[#9333EA,dashed]-> Collector : Review outcomes
-Collector ..> History : Store de-identified feedback
-
-History ..> Reflect : Previous failures
-KB ..> Reflect : Knowledge coverage
-
-Reflect ..> Adapt : Improvement recommendations
-Adapt ..> Validate : Candidate knowledge changes
-
-Reviewer ..> Validate : Review and approve
-Validate ..> CDC : Verify source
-Validate ..> KB : Approved updates only
-
-KB ..> Index : Approved corpus
-Index ..> DB : Rebuild on workflow initialization
-
 DB ..> CDC : Source attribution
+RAG --> Research : Evidence + IDs
+Research --> Reflect : Draft + evidence (via state)
+Reflect --> Router : Review: claims, gaps,\ninstructions
+Router --> Research : Revise once with\nreviewer instructions
+Router --> Final : Pass, or gaps after 1 revision
+Final --> Logger : Final state + trace
+Scope --> Logger : Final state + trace
+Logger --> Logs : Write run log
+Logger --> UI : Final state returned\n(verdict, answer, limits)
+UI --> User : Answer, sources,\nlimits, review trace
 
-note right of Research
-    LangChain agent
-    Groq-hosted LLM
-    openai/gpt-oss-20b
-end note
-
-note right of QA
-    Existing reflect() function.
-    Deterministic evidence checking.
-    60% content-word overlap.
-end note
-
-note right of DB
-    Current implementation:
-    Four curated CDC passages.
-    Ephemeral collection.
-    Binary keyword vectors.
+note right of Router
+  The router, not a worker,
+  decides the next step:
+  pass -> publish
+  gap and revision_count < 1 -> revise
+  gap after 1 revision -> report limits
 end note
 
 note right of Reflect
-    Independent of online requests.
-    Analyses recurring failures
-    and knowledge gaps.
+  Reflection: citation present,
+  citation retrieved, >= 60% word support.
+  Adaptation: one instruction per gap
+  (search_again, find_evidence,
+  narrow_claim).
+end note
+
+note bottom of Logs
+  One file per question:
+  chat messages, feedback (claim,
+  gap, instruction), retry count,
+  outcome. Not committed to git.
 end note
 
 legend bottom

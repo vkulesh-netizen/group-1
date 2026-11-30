@@ -1,8 +1,5 @@
-
-
-@startuml HealthResearchComponents
-
-title Sleep Health Research - UML Component Diagram\nTarget Design
+@startuml components
+title Sleep Health Research - UML Component Diagram
 
 left to right direction
 
@@ -13,112 +10,79 @@ skinparam packageStyle rectangle
 actor "Research Analyst" as Analyst
 
 package "Presentation" {
-    component "Streamlit" as UI
+  component Streamlit
 }
 
-package "Orchestration" {
-    component "LangGraph Workflow" as Graph
-    component "Scope Router" as Router
-    component "Scope Reply" as Scope
-    component "Review Router\nProposed" as Review #LightBlue
+package "Orchestration (LangGraph)" {
+  interface "IWorkflow" as IW
+  component "LangGraph router" as Router
+  component "Scope Reply" as Scope
 }
 
-package "Online Workers" {
-    component "Research Worker" as Research
-    component "Quality Assurance Worker" as QA #LightGreen
+package "Agent layer" {
+  interface "IResearch" as IR
+  component "Research worker" as Research
+  interface "IReflection" as IF
+  component "Reflective worker" as Reflect
 }
 
-package "Retrieval" {
-    component "LangChain Retrieval Tool" as RAG
-    database "ChromaDB" as DB
+package "Tool layer" {
+  interface "IRetrieval" as IRT
+  component "LangChain RAG tool" as RAG
+  interface "IVectorSearch" as IV
+  database ChromaDB
+  interface "IFeedbackLog" as IL
+  component "Feedback logger" as Logger
+  database "JSON logs" as Logs
 }
 
-package "Offline Extension - Proposed" #Lavender {
-    component "Feedback Collector" as Collector
-    database "Feedback History" as History
-    component "Offline Reflective Worker" as Reflect
-    component "Adaptation Manager" as Adapt
-    component "Knowledge Validator" as Validate
-    database "Knowledge Base" as KB
-    component "Index Rebuilder" as Index
-}
+cloud "Groq LLM" as LLM
 
-interface "IWorkflow" as IW
-interface "IRouting" as IS
-interface "IScopeReply" as ISR
-interface "IResearch" as IR
-interface "IQualityAssurance" as IQ
-interface "IReviewRouting" as IRR
-interface "IRetrieval" as IRT
-interface "IVectorSearch" as IV
+' Interfaces provided by each component
+IW - Router
+IR - Research
+IF - Reflect
+IRT - RAG
+IV - ChromaDB
+IL - Logger
 
-interface "IFeedbackLog" as IFL
-interface "IFeedbackHistory" as IFH
-interface "IOfflineReflection" as IO
-interface "IAdaptation" as IA
-interface "IKnowledgeValidation" as IKV
-interface "IKnowledgeStorage" as IKS
-interface "IIndexManagement" as IIM
+' Connections with data labels
+Analyst --> Streamlit : Health inquiry
+Streamlit ..> IW : Question
+Router ..> IR : Supported question\n(+ reviewer instructions\non revision)
+Research ..> IRT : Search query
+RAG ..> IV : Vector search
+ChromaDB --> RAG : Relevant passages
+RAG --> Research : Evidence + source IDs
+Research ..> LLM : Prompt / tool results
+Research ..> IF : Draft + evidence
+Reflect --> Router : Review: claims, gaps,\ninstructions
+Router ..> Scope : Out-of-scope question
+Scope --> Router : Scope message
+Router ..> IL : Final state + trace
+Logger --> Logs : run-*.json
+Router --> Streamlit : Verdict, answer, limits
 
-Analyst --> UI
-
-Graph - IW
-UI ..> IW : requires
-
-Router - IS
-Graph ..> IS : requires
-
-Scope - ISR
-Graph ..> ISR : requires
-
-Research - IR
-Graph ..> IR : requires
-
-QA - IQ
-Graph ..> IQ : requires
-
-Review - IRR
-Graph ..> IRR : proposed
-
-RAG - IRT
-Research ..> IRT : requires
-
-DB - IV
-RAG ..> IV : requires
-
-Collector - IFL
-Graph ..> IFL : proposed
-
-History - IFH
-Collector ..> IFH
-Reflect ..> IFH
-
-Reflect - IO
-Adapt ..> IO
-
-Adapt - IA
-
-Validate - IKV
-Adapt ..> IKV
-
-KB - IKS
-Reflect ..> IKS
-Adapt ..> IKS
-Index ..> IKS
-
-Index - IIM
-Adapt ..> IIM
-
-Index ..> DB : rebuild at initialization
-
-note bottom of IQ
-    Existing reflect(state)
-    Proposed structured feedback
+' Component responsibilities
+note bottom of Router
+  Planner / Router
+  select(): scope decision
+  route_after_review(): publish,
+  revise once, or report limits
 end note
 
-note bottom of IR
-    Existing research(state)
-    Proposed revision instruction
+note top of Research
+  Research Worker (research_agent.py)
+  LLM chooses the query, calls the tool
+  and writes a cited summary; on revision
+  follows the reviewer's instructions.
+end note
+
+note bottom of Reflect
+  Reflective Worker (reflect_agent.py)
+  Checks each claim's citation and
+  support; returns gaps with one
+  instruction each. Does not route.
 end note
 
 note bottom of IO
@@ -126,9 +90,9 @@ note bottom of IO
     and knowledge gaps.
 end note
 
-note bottom of IKS
-    Versioned approved evidence.
-    Proposed persistent storage.
+note bottom of Logs
+  schemas/feedback_log.schema.json
+  exchanges, feedback, outcome
 end note
 
 legend bottom

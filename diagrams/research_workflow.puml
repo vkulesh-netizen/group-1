@@ -6,53 +6,38 @@ title Research Worker - Research and Adaptation Workflow
 skinparam shadowing false
 
 start
+:Receive in-scope question from LangGraph;
 
-:Receive in-scope research question;
-
-partition "Proposed Adaptation" #LightBlue {
-
-    if (Revision instruction available?) then (Yes)
-
-        :Read QA feedback;
-        :Reformulate search or narrow draft;
-
-    else (No)
-
-        :Use original research objective;
-
-    endif
-
-}
-
-:LLM selects keyword query;
-:Invoke retrieve_sleep_evidence();
-
-if (Evidence retrieved?) then (Yes)
-
-    :Read retrieved passages;
-
-else (No)
-
-    :Try alternative keywords once;
-    :Invoke retrieval tool again;
-
+if (Revision attempt?) then (yes)
+    :Append the reviewer's instructions
+    (search_again / find_evidence / narrow_claim)
+    to the question;
+else (no)
 endif
 
-if (Relevant evidence available?) then (Yes)
+:LLM chooses a keyword query
+(new keywords if told to search again);
+:Invoke LangChain retrieval tool;
 
-    :Generate 1-3 cited sentences;
-    :Collect actual tool evidence;
-    :Parse citation IDs;
-
-else (No)
-
-    :Return NO_EVIDENCE;
-    :Produce empty draft;
-
+if (Query matches indexed terms?) then (yes)
+    :Search ChromaDB for up to three passages;
+    :Filter weak matches;
+    :Return passages with citation IDs;
+else (no)
+    :Return an empty evidence list;
+    :LLM may retry once with new keywords;
 endif
 
-:Return evidence and draft;
+if (Relevant passages retrieved?) then (yes)
+    :LLM writes 1-3 sentence summary,
+    each sentence ending with a citation ID,
+    dropping claims it cannot support;
+else (no)
+    :LLM replies NO_EVIDENCE (empty draft);
+endif
 
+:Merge tool results into the evidence list;
+:Return evidence, draft and chat messages to LangGraph;
 stop
 
 @enduml

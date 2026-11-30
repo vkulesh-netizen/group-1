@@ -1,25 +1,32 @@
-
-@startuml RouterWorkflow
-
-title Planner / Router - Scope and Review Decisions
-
-skinparam shadowing false
+@startuml
+title Planner and Router Workflow (scope and next-step decisions)
 
 start
 
 :Receive research question;
+:Convert question to lowercase and identify words;
+note right: select(): scope decision
 
-if (General sleep question?) then (Yes)
-
-    if (Personal advice or medical terms?) then (Yes)
-
-        :Return scope response;
-        stop
-
-    else (No)
-
-        :Route to Research Worker;
-
+if (Contains sleep or bedtime\nand no first-person or\nmedical-advice terms?) then (yes)
+    :Route to research worker;
+    repeat
+        :Research worker drafts a cited summary;
+        :Reflective worker returns its review;
+        note right: route_after_review(): next-step decision
+        if (Gaps found and revision_count < 1?) then (yes)
+            :revise: revision_count + 1;
+            :Send the reviewer's instructions
+            to the research worker;
+        endif
+    repeat while (Revising?) is (yes) not (no)
+    if (Review verdict = pass?) then (yes)
+        :Publish cited answer
+        (evidence matched);
+    else (no)
+        :Report limits: show only supported claims
+        and list where the evidence falls short
+        (partially supported, unsupported draft
+        or insufficient evidence);
     endif
 
 else (No)
@@ -29,36 +36,6 @@ else (No)
 
 endif
 
-:Research Worker produces draft;
-:Quality Assurance reviews draft;
-
-partition "Proposed Review Routing" #LightBlue {
-
-    :Set retry_count = 0;
-
-    while (QA failed and retry_count = 0?) is (Yes)
-
-        :Generate revision instruction;
-        :Increment retry_count;
-        :Return to Research Worker;
-        :Revise search or draft;
-        :Quality Assurance reviews again;
-
-    endwhile (No)
-
-    if (Evidence matched?) then (Yes)
-
-        :Publish cited answer;
-
-    else (No)
-
-        :Return evidence limitations;
-        :Withhold unsupported claims;
-
-    endif
-
-}
-
+:Record run in JSON feedback log;
 stop
-
 @enduml
