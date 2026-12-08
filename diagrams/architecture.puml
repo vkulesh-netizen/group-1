@@ -1,100 +1,26 @@
 @startuml HealthResearchArchitecture
-title Sleep Health Research - Overall Architecture (reflection and adaptation)
-top to bottom direction
-skinparam componentStyle rectangle
-skinparam packageStyle rectangle
-
-actor "Research Analyst" as User
-actor "Project Team" as Team
-
-package "Presentation Layer" {
-  component "Streamlit Frontend\napp.py" as UI
-}
-
-package "Orchestration Layer - LangGraph (pipeline.py)" {
-  component "Planner / Router\nselect()  scope check\nroute_after_review()  next step" as Router
-  component "Coordinator\nTyped worker plan" as Coordinator
-  component "Delegator\nLangGraph Send" as Delegator
-  component "Scope Reply" as Scope
-  component "Publish /\nReport Limits" as Final
-}
-
-package "Agent Layer (workers)" {
-  component "Research Worker\nresearch_agent.py\nLangChain agent" as Research
-  component "Catalog Coverage Worker" as Coverage
-  component "Reflective Worker\nreflect_agent.py\ndeterministic reviewer" as Reflect
-}
-
-package "Tool Layer" {
-  component "Retrieval Tool\nretrieve_sleep_evidence()\ntools.py" as RAG
-  database "In-memory ChromaDB\ncdc_sleep_v1" as DB
-  component "Feedback Logger\nfeedback_log.py" as Logger
-  database "JSON logs\nlogs/run-*.json" as Logs
-  database "Optional ratings\n*.rating.json" as Ratings
-}
-
-package "After the response - offline" {
-  component "Offline reflection\noffline_reflection.py" as Offline
-  artifact "Ranked improvement report" as Report
-}
-
-cloud "Groq LLM\nopenai/gpt-oss-20b" as LLM
-cloud "CDC About Sleep\nSource Reference" as CDC
-
-User --> UI : General sleep question
-UI --> Coordinator : Request
-Coordinator --> Delegator : Typed worker plan
-Delegator --> Scope : No worker assignments
-Delegator --> Research : Initial drafting task
-Delegator --> Coverage : Parallel catalog task
-Coverage --> Reflect : Join before QA
-Research --> LLM : Prompt + tool results
-Research --> RAG : Keyword query
-RAG --> DB : Binary-vector search
-DB ..> CDC : Source attribution
-RAG --> Research : Evidence + IDs
-Research --> Reflect : Draft + evidence (via state)
-Reflect --> Router : Review: claims, gaps,\ninstructions
-Router --> Research : Revise once with\nreviewer instructions
-Router --> Final : Pass, or gaps after 1 revision
-Final --> Logger : Final state + trace
-Scope --> Logger : Final state + trace
-Logger --> Logs : Write run log
-Router --> UI : Final state returned\n(verdict, answer, limits, log path)
-UI --> User : Answer, sources,\nlimits, review trace
-User --> UI : Optional helpfulness rating
-UI --> Logger : Save rating for completed run
-Logger --> Ratings : Write rating sidecar
-Logs --> Offline : QA gaps and outcomes
-Ratings --> Offline : Analyst ratings
-Offline --> Report : Weighted priorities
-Report --> Team : Review and approve changes
-Team ..> Research : Approved prompt change\n(manual release)
-Team ..> RAG : Approved retrieval or corpus change\n(manual release)
-
-note right of Router
-  The router, not a worker,
-  decides the next step:
-  pass -> publish
-  gap and revision_count < 1 -> revise
-  gap after 1 revision -> report limits
-end note
-
-note right of Reflect
-  Reflection: citation present,
-  citation retrieved, >= 60% word support.
-  Adaptation: one instruction per gap
-  (search_again, find_evidence,
-  narrow_claim).
-end note
-
-note bottom of Logs
-  One file per question:
-  chat messages, feedback (claim,
-  gap, instruction), retry count,
-  outcome. Not committed to git.
-end note
-
+title System architecture
+skinparam shadowing false
+actor Analyst
+rectangle "Streamlit" as UI
+rectangle "Coordinator + Delegator\nLangGraph" as CWD
+rectangle "Research Worker\nLangChain + Groq" as R
+rectangle "Coverage Worker\nCatalog tags" as C
+rectangle "Reflective Worker\nCitation QA" as Q
+database "CDC catalog + Chroma" as KB
+database "QA logs + ratings" as Logs
+rectangle "Offline review\nTeam-approved profile" as Offline
+Analyst --> UI
+UI --> CWD : question
+CWD --> R : draft
+CWD --> C : check topics
+R --> KB : retrieve passages
+C --> KB : read tags
+R --> Q : draft + sources
+C --> Q : join in shared state
+Q --> CWD : review
+CWD --> UI : answer or limits
+CWD --> Logs : QA trace
+UI --> Logs : optional rating
+Logs --> Offline
 @enduml
-
-

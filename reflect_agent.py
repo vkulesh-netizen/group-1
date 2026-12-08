@@ -52,6 +52,8 @@ def supported(sentence, passage):
 
 def check_claim(claim, evidence):
     """Review one draft sentence against the evidence it cites."""
+    # Check citation presence and retrieval before comparing words. Each
+    # failed condition gets its own instruction for the possible retry.
     text, citation = claim["text"], claim["id"]
     ratio, gap, instruction = 0.0, None, None
     if not citation:
@@ -86,6 +88,8 @@ def review_draft(evidence_list, draft):
     verdict is "pass" (every claim supported), "revise" (at least one claim has
     a gap) or "insufficient" (no cited draft at all).
     """
+    # Index by passage ID so each claim is compared with the passage it
+    # cites. An empty draft is a review outcome with an actionable gap.
     evidence = {item["id"]: item["text"] for item in evidence_list}
     if not draft:
         retrieved = ", ".join(evidence) or "none"

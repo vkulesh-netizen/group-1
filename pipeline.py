@@ -38,6 +38,8 @@ MAX_REVISIONS = 1
 DEFAULT_LOG_DIR = "logs"
 
 
+# Planning block. The Coordinator first decides whether this question belongs
+# in the prototype. A scope reply skips the worker tasks entirely.
 def select(state):
     """Planner/Router, first decision: send in-scope questions to research."""
     question = state["question"].lower()
@@ -70,6 +72,8 @@ def coverage(state):
     return {"coverage_topics": catalog_topics(state["question"])}
 
 
+# Review block. The worker returns evidence checks. The Delegator owns the
+# decision to publish, revise once, or show only the supported claims.
 def route_after_review(state):
     """Planner/Router, second decision: who decides the next step after reflection.
 
@@ -157,6 +161,8 @@ def build_workflow(llm=None, log_dir=None):
     """
     if log_dir is None:
         log_dir = os.getenv("FEEDBACK_LOG_DIR", DEFAULT_LOG_DIR)
+    # Bind the retrieval tool to the single model-backed worker. Passing a
+    # scripted model here lets the tests exercise the real graph offline.
     agent = create_agent(
         llm or make_llm(), [build_retrieval_tool()],
         system_prompt=SYSTEM_PROMPT, name="research_worker",
@@ -188,6 +194,8 @@ def build_workflow(llm=None, log_dir=None):
     def record(state):
         return {"log_path": write_log(log_dir, state, MAX_REVISIONS) if log_dir else ""}
 
+    # Graph wiring block. Each node returns only the state fields it changes.
+    # The join below waits for both initial tasks before reviewing the draft.
     graph = StateGraph(ResearchState)
     for name, node in [("coordinate", coordinate), ("initial_research", research),
                        ("coverage", coverage), ("research", research),

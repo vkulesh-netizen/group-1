@@ -1,0 +1,8 @@
+@startuml CoverageWorkflow
+title Coverage Worker
+start
+:Read question keywords;
+:Match against CDC catalog tags;
+:Return topic labels to shared state;
+stop
+@enduml

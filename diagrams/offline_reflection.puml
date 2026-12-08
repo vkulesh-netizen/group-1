@@ -1,39 +1,14 @@
 @startuml OfflineReflectionWorkflow
-title Offline reflection and planned adaptation
-skinparam shadowing false
+title Offline feedback review
 start
-:Load baseline or team-selected ranking weights;
-:Read completed QA logs and optional analyst ratings;
-:Count each gap once per run;
-:Identify QA gaps still present on the final attempt;
-:Count responses flagged by analysts;
-if (Any gaps or flags?) then (Yes)
-  :Rank recommendations by weighted utility;
-  note right
-    Baseline: 1 x affected + 2 x unresolved
-    + 1 x analyst-flagged
-  end note
-  if (At least three runs with actionable feedback?) then (Yes)
-    :Propose a bounded normalized weight update;
-  else (No)
-    :Keep collecting feedback for weight adaptation;
+:Read saved QA logs and optional ratings;
+:Rank issues with the selected profile;
+if (Three or more runs with gaps or flags?) then (Yes)
+  :Propose normalized weights;
+  :Team reviews the candidate;
+  if (Approved?) then (Yes)
+    :Team selects profile for a later offline run;
   endif
-  :Print aggregate JSON report;
-  partition "Team review (manual)" {
-    :Review leading recommendations and sample cases;
-    if (Enough evidence to propose a change?) then (Yes)
-      :Evaluate a candidate weight profile or content change;
-      if (Regressions pass and team approves?) then (Yes)
-        :Select the approved profile or release the content change;
-      else (No)
-        :Keep the active version;
-      endif
-    else (No)
-      :Continue collecting feedback;
-    endif
-  }
-else (No)
-  :Report zero priorities and counts of files reviewed or skipped;
 endif
 stop
 @enduml

@@ -179,6 +179,8 @@ def run(question):
 
 def show_result(question, result, log_path):
     """Display the reviewed answer before offering post-answer feedback."""
+    # Show the reviewed output and limits before asking for optional feedback.
+    # The session keeps this result visible when the rating form reruns the app.
     st.divider()
     st.markdown(f"**Question:** {question}")
     show_verdict(result["verdict"])

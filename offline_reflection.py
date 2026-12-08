@@ -67,6 +67,8 @@ def analyze(log_dir, weights=None):
     reviewed = skipped = 0
     feedback_runs = unresolved_runs = flagged_runs = qa_gap_runs = 0
 
+    # Read one completed run at a time. A rating sidecar belongs to its run
+    # and must not be counted as another completed question.
     for path in sorted(Path(log_dir).glob("run-*.json")):
         if path.name.endswith(".rating.json"):
             continue
@@ -108,6 +110,8 @@ def analyze(log_dir, weights=None):
         affected.update(gaps)
         unresolved.update(remaining)
 
+    # Score with the selected profile first. A candidate is reported separately
+    # so its proposal never changes this batch's ranking.
     priorities = []
     for gap, count in affected.items():
         # Scale normalized weights by four to retain the original score with

@@ -1,41 +1,18 @@
-@startuml
-title Planner and Router Workflow (scope and next-step decisions)
-
+@startuml router_workflow
+title Coordinator and Delegator
 start
-
-:Receive research question;
-:Convert question to lowercase and identify words;
-note right: select(): scope decision
-
-if (Contains sleep or bedtime\nand no first-person or\nmedical-advice terms?) then (yes)
-    :Route to research worker;
-    repeat
-        :Research worker drafts a cited summary;
-        :Reflective worker returns its review;
-        note right: route_after_review(): next-step decision
-        if (Gaps found and revision_count < 1?) then (yes)
-            :revise: revision_count + 1;
-            :Send the reviewer's instructions
-            to the research worker;
-        endif
-    repeat while (Revising?) is (yes) not (no)
-    if (Review verdict = pass?) then (yes)
-        :Publish cited answer
-        (evidence matched);
-    else (no)
-        :Report limits: show only supported claims
-        and list where the evidence falls short
-        (partially supported, unsupported draft
-        or insufficient evidence);
-    endif
-
+:Check question scope;
+if (General sleep question?) then (Yes)
+  :Send research and coverage tasks;
+  :Join both results and run citation QA;
+  if (Gaps found?) then (Yes)
+    :Ask Research Worker to revise once;
+    :Run QA again;
+  endif
+  :Return supported claims or evidence limits;
 else (No)
-
-    :Return scope response;
-    stop
-
+  :Return scope guidance;
 endif
-
-:Record run in JSON feedback log;
+:Save trace when logging is enabled;
 stop
 @enduml

@@ -52,6 +52,8 @@ def catalog_topics(question):
 
 def build_retrieval_tool():
     """Index the curated CDC passages in ChromaDB and return the retrieval tool."""
+    # Give every passage and query the same vocabulary order. A vector entry
+    # is 1 when the term appears and 0 when it does not.
     vocabulary = sorted(tokens(" ".join(keywords for keywords, _ in CORPUS.values())))
     collection = chromadb.EphemeralClient().get_or_create_collection(
         COLLECTION, configuration={"hnsw": {"space": "cosine"}}

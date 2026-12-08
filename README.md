@@ -1,5 +1,21 @@
 # COMP 248 Sleep Health Research
 
+Section 401, Team 1. The submission includes the
+[project report](COMP248_Project_Report_Team1_Submission.pdf),
+the [eight-slide deck](COMP248_Project_Presentation_Team1_Submission.pptx),
+and editable PlantUML sources.
+
+## Read the design
+
+- [Architecture](diagrams/rendered/HealthResearchArchitecture.png)
+- [UML components](diagrams/rendered/components.png)
+- [UML sequence](diagrams/rendered/interaction.png)
+- [Coordinator](diagrams/rendered/router_workflow.png), [research](diagrams/rendered/research_workflow.png),
+  [coverage](diagrams/rendered/CoverageWorkflow.png), and [review](diagrams/rendered/reflect_workflow.png) workflows
+- [Live and offline feedback](diagrams/rendered/TwoFeedbackLoops.png)
+
+## Run the prototype
+
 Use Python 3.13. From the extracted project directory:
 
     py -3.13 -m venv .venv
@@ -41,4 +57,6 @@ Code layers: `app.py` (presentation), `pipeline.py` (orchestration), `research_a
 
 Try the example questions in the Streamlit app. The tests also show the reviewer flagging an invented claim and a citation to a passage that was never retrieved.
 
-Use a private GitHub repository with issues and reviewed pull requests. Exclude local environments and secrets. Add actual meeting records, verify the AI disclosure, and confirm the official section and team number before submission. Submit peer evaluations individually through the course shell.
+The report retains the team's meeting register and documents the Teams
+decisions that informed the current prototype. Each team member submits
+their peer evaluation separately through the course shell.
