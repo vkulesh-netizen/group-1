@@ -34,8 +34,11 @@ package "Tool layer" {
   interface "IFeedbackLog" as IL
   component "Feedback logger" as Logger
   database "JSON logs" as Logs
+  database "Analyst rating sidecars" as Ratings
 }
 
+component "Offline reflection\noffline_reflection.py" as Offline
+artifact "Prioritized recommendations" as Report
 cloud "Groq LLM" as LLM
 
 ' Interfaces provided by each component
@@ -61,6 +64,11 @@ Router ..> Scope : Out-of-scope question
 Scope --> Router : Scope message
 Router ..> IL : Final state + trace
 Logger --> Logs : run-*.json
+Streamlit ..> Logger : Optional post-answer rating
+Logger --> Ratings : Save rating by run
+Offline ..> Logs : Read QA gaps and outcomes
+Offline ..> Ratings : Read analyst ratings
+Offline --> Report : Print aggregate JSON
 Router --> Streamlit : Verdict, answer, limits
 
 ' Component responsibilities
@@ -85,11 +93,6 @@ note bottom of Reflect
   instruction each. Does not route.
 end note
 
-note bottom of IO
-    Analyse previous failures
-    and knowledge gaps.
-end note
-
 note bottom of Logs
   schemas/feedback_log.schema.json
   exchanges, feedback, outcome
@@ -98,7 +101,6 @@ end note
 legend bottom
     Solid connection: provided interface
     Dashed dependency: required interface
-    Lavender: proposed offline components
     Interfaces are conceptual contracts.
 endlegend
 

@@ -18,6 +18,16 @@ The prototype indexes four curated paraphrases from CDC About Sleep in an in-mem
 
 Each run is logged to `logs/run-*.json` (git-ignored; schema in `schemas/feedback_log.schema.json`, example in `docs/feedback_log_example.json`). Set `FEEDBACK_LOG_DIR=` (empty) in `.env` to turn logging off.
 
+After seeing an answer, the analyst can save a helpfulness rating. The app
+saves it beside the QA log as `*.rating.json`. Run the offline review from the
+project folder with `py -3.13 offline_reflection.py --log-dir logs`. Pass the
+configured log directory if it differs from `logs`. The command prints an
+aggregate JSON report and requires no API key. The [overall architecture](diagrams/architecture.puml)
+and [offline workflow](diagrams/offline_reflection.puml) show how the two loops
+connect. For the demo, use the [two feedback loops diagram](diagrams/rendered/TwoFeedbackLoops.png).
+See [reflection and adaptation](docs/reflection_and_adaptation.md) for
+the Lab 10 and 11 mapping and demo steps.
+
 Code layers: `app.py` (presentation), `pipeline.py` (orchestration), `research_agent.py` and `reflect_agent.py` (agent layer), `tools.py` and `feedback_log.py` (tool layer).
 
 Try the example questions in the Streamlit app. The tests also show the reviewer flagging an invented claim and a citation to a passage that was never retrieved.

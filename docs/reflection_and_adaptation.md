@@ -1,197 +1,52 @@
+# Reflection and adaptation
 
-# Reflection and Adaptation Architecture
+GitHub main at `ad8e3b6` incorporates PRs #8 and #9. The Group 1 Teams discussion
+on November 26 and 30 calls for an offline loop after the displayed answer,
+a JSON feedback record, and diagrams that correspond to the implementation.
 
-## 1. Purpose
+| Stage | Python entry point | Result |
+|---|---|---|
+| Scope selection and live routing | `pipeline.select` and `route_after_review` | Scope reply, publish, revise once, or report limits |
+| Online quality assurance | `reflect_agent.review_draft` | Citation checks, lexical support, gaps and instructions |
+| Immediate adaptation | `pipeline.revise` | Research gets gap-specific instructions for one more attempt |
+| Post-answer feedback | `app.show_result` and `feedback_log.save_analyst_rating` | Optional rating in a JSON sidecar keyed to the run |
+| Offline reflection | `offline_reflection.analyze` | Prioritized recommendations in an aggregate JSON report |
+| Long-term adaptation | Project team review | Approved changes to the prompt, retrieval, or corpus after regression testing |
 
-This architecture extension addresses the separation of
-quality assurance, reflection and adaptation in the
-Sleep Health Research system.
+## Lab techniques in the project
 
-The current Reflective Worker performs online quality
-assurance by comparing generated claims with retrieved
-CDC evidence.
+**Lab 10 Lab 1 (Utility Function)** evaluates candidates with a weighted sum
+and selects higher-scoring options. Here the candidates are improvement
+categories. Priority equals affected runs plus twice the unresolved runs plus
+analyst-flagged runs in the category. These are project-chosen demonstration
+weights. Each gap counts once per run and ties sort by category. A rating
+co-occurs with a gap for scoring purposes and does not establish its cause.
+The offline activity diagram follows the lab's decision-and-score layout,
+including an explicit path for an empty batch.
 
-The proposed Offline Reflective Worker examines previous
-failures to improve future system performance.
+**Lab 11 (Metareasoning)** uses saved feedback to improve future decisions.
+This project reads prior feedback as a batch and recommends changes for the
+team to review. The team applies any approved changes manually. The lexical
+support check is a classroom heuristic with limited semantic accuracy.
+The two-loop diagram adapts Lab 11's persistent-memory workflow (Figure 2),
+with JSON recording the analyst response for a later run of the analyzer.
+The offline activity diagram also adapts the review gate from Lab 11 Lab 2.
+The team looks for sufficient evidence, tests a candidate change, and approves
+it before release.
 
-## 2. Current Implementation
+## Demo
 
-- Streamlit frontend.
-- Deterministic scope selection.
-- LangGraph orchestration.
-- LangChain tool-using Research Worker.
-- Groq-hosted openai/gpt-oss-20b model.
-- ChromaDB ephemeral collection.
-- Four curated CDC passages.
-- Deterministic lexical quality assurance.
+1. Run the Streamlit app as described in the README. Ask a general question
+   such as “What sleep habits does CDC suggest?”
+2. Show the citations and review trace. Save a rating after the response.
+3. Try “How does sleep change on Mars?” to demonstrate one retry and an
+   evidence limit. Rate that result as needing improvement.
+4. Run `py -3.13 offline_reflection.py --log-dir logs`. Explain how the two
+   runs contribute to the categories and scores. The report omits questions,
+   claims and transcripts. Those still reside in the enabled QA logs.
+5. Use the overall architecture and offline activity diagrams to trace the
+   data from the live QA log and rating through ranking and team review.
 
-The current main branch does not implement QA-triggered
-adaptation, persistent feedback history or offline
-reflection.
-
-## 3. Proposed Architecture
-
-### Online quality assurance
-
-Checks whether generated claims are supported by
-retrieved evidence.
-
-### Immediate adaptation
-
-Uses QA feedback to revise the current research attempt.
-A maximum of one additional attempt is proposed.
-
-### Offline reflection
-
-Analyses accumulated feedback to identify recurring
-failures and knowledge gaps.
-
-### Long-term adaptation
-
-Uses approved recommendations to improve knowledge
-coverage, retrieval behaviour or research prompts.
-
-## 4. Design Patterns
-
-### Routing Pattern
-
-The Planner / Router classifies questions and selects
-the appropriate workflow.
-
-### Tool-Using Agent
-
-The Research Worker uses an LLM to select retrieval
-queries and invoke a LangChain tool.
-
-### Retrieval-Augmented Generation
-
-The Research Worker generates cited summaries using
-retrieved CDC passages.
-
-### Evaluator-Optimizer Pattern
-
-The proposed Quality Assurance Worker evaluates the
-draft and provides feedback for a revised research
-attempt.
-
-### Reflection Pattern
-
-The proposed offline worker analyses historical
-failures and recommends improvements.
-
-### Batch Processing
-
-Offline analysis processes accumulated feedback
-independently of individual requests.
-
-### Separation of Concerns
-
-Research, quality assurance, routing, reflection and
-knowledge management have distinct responsibilities.
-
-## 5. Proposed Interface Contracts
-
-| Interface | Operation |
-|---|---|
-| IReviewRouting | route_review(state) |
-| IFeedbackLog | log_review(event) |
-| IFeedbackHistory | read_feedback() |
-| IOfflineReflection | analyse_failures() |
-| IAdaptation | apply_approved_changes() |
-| IKnowledgeValidation | validate_candidate(record) |
-| IKnowledgeStorage | load(), save() |
-| IIndexManagement | rebuild_index() |
-
-These are conceptual architectural contracts rather
-than implemented Python abstract interfaces.
-
-## 6. Proposed Feedback Record
-
-A feedback record may contain:
-
-- Anonymous run identifier.
-- Timestamp.
-- General research topic.
-- QA verdict.
-- Failure category.
-- Retrieved evidence IDs.
-- Retry count.
-- Final outcome.
-- Knowledge base version.
-
-Raw personal health questions should not be retained
-unless there is a justified and approved requirement.
-
-## 7. Proposed Knowledge Record
-
-An approved knowledge record may contain:
-
-- Unique evidence ID.
-- Evidence text.
-- Retrieval keywords.
-- Source URL.
-- Source section.
-- Verification date.
-- Approval status.
-- Corpus version.
-
-## 8. Architectural Trade-offs
-
-Immediate adaptation improves the opportunity to
-recover from a failed draft but may increase latency
-and LLM usage.
-
-Offline reflection supports long-term improvement but
-requires feedback storage and maintenance.
-
-Versioned knowledge storage improves reproducibility
-but introduces validation and release procedures.
-
-Human approval reduces the risk of adding unsupported
-health information but requires additional effort.
-
-The existing lexical QA mechanism is simple and
-testable but cannot guarantee semantic or clinical
-correctness.
-
-## 9. Proposed Acceptance Tests
-
-- Supported draft is published without retry.
-- Unsupported draft triggers one revision.
-- A second failed review returns limitations.
-- Feedback records contain no unnecessary personal data.
-- Recurring failures produce an improvement report.
-- Unapproved knowledge changes are rejected.
-- Approved changes pass regression tests before release.
-- Updated evidence is available after index rebuilding.
-
-## 10. Implementation Status
-
-The architecture is a proposed extension based on
-main commit 004fce4.
-
-The Python implementation remains unchanged by this
-architecture contribution.
-
-The proposed interfaces and runtime behaviour require
-group agreement, implementation and integration testing.
-
-## 11. References
-
-CDC - About Sleep
-https://www.cdc.gov/sleep/about/index.html
-
-LangGraph
-https://docs.langchain.com/oss/python/langgraph/overview
-
-LangChain
-https://docs.langchain.com/oss/python/langchain/overview
-
-ChromaDB
-https://docs.trychroma.com/
-
-Groq
-https://console.groq.com/docs/overview
-
-Anthropic - Building Effective Agents
-https://www.anthropic.com/research/building-effective-agents
+See [overall architecture](../diagrams/architecture.puml),
+[component diagram](../components.puml), and
+[offline activity diagram](../diagrams/offline_reflection.puml).

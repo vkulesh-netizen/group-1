@@ -1,61 +1,33 @@
-
 @startuml OfflineReflectionWorkflow
-
-title Offline Reflective Worker - Proposed Workflow
-
+title Offline reflection and planned adaptation
 skinparam shadowing false
-
 start
-
-:Start offline reflection process;
-
-:Read accumulated QA feedback;
-:Read current knowledge base metadata;
-
-if (Feedback available?) then (Yes)
-
-    :Group failures by topic and error type;
-    :Identify recurring problems;
-
+:Read completed QA logs and optional analyst ratings;
+:Count each gap once per run;
+:Identify QA gaps still present on the final attempt;
+:Count responses flagged by analysts;
+if (Any gaps or flags?) then (Yes)
+  :Rank recommendations by weighted utility;
+  note right
+    Affected runs + 2 x unresolved runs
+    + analyst-flagged runs in the category
+  end note
+  :Print aggregate JSON report;
+  partition "Team review (manual)" {
+    :Review leading recommendations and sample cases;
+    if (Enough evidence to propose a change?) then (Yes)
+      :Test a candidate prompt, retrieval, or corpus change;
+      if (Regressions pass and team approves?) then (Yes)
+        :Release the approved change for future runs;
+      else (No)
+        :Keep the active version;
+      endif
+    else (No)
+      :Continue collecting feedback;
+    endif
+  }
 else (No)
-
-    :Report no feedback available;
-    stop
-
+  :Report zero priorities and counts of files reviewed or skipped;
 endif
-
-if (Recurring failure detected?) then (Yes)
-
-    :Investigate likely failure cause;
-
-else (No)
-
-    :Record findings;
-    stop
-
-endif
-
-if (Knowledge coverage gap?) then (Yes)
-
-    :Recommend additional authoritative evidence;
-
-elseif (Retrieval problem?) then (Yes)
-
-    :Recommend keyword or retrieval improvements;
-
-elseif (Draft generation problem?) then (Yes)
-
-    :Recommend research prompt improvements;
-
-else (Other)
-
-    :Recommend manual investigation;
-
-endif
-
-:Generate improvement report;
-:Submit recommendations to Adaptation Manager;
-
 stop
-
 @enduml

@@ -15,6 +15,11 @@ Reflection and adaptation loop
     gap found after one revision      -> report_limits (what the evidence supports, and where
                                          it falls short)
   Every path ends in record, which writes the JSON log.
+
+  The graph handles one question. Streamlit can subsequently save an analyst
+  rating keyed to that run. The separate offline_reflection.py entry point
+  examines completed runs so historical analysis adds no model call or latency
+  to the live research workflow.
 """
 import os
 import re
@@ -138,6 +143,8 @@ def build_workflow(llm=None, log_dir=None):
         attempt = state.get("revision_count", 0)
         feedback = state.get("feedback") if attempt else None
         result = run_research_agent(agent, state["question"], feedback)
+        # A revision can cite passages retrieved on either attempt. The draft
+        # is replaced, while the evidence is merged by ID to retain provenance.
         evidence = {item["id"]: item for item in state.get("evidence", [])}
         for item in result["evidence"]:
             evidence.setdefault(item["id"], item)

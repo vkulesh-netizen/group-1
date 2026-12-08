@@ -8,13 +8,15 @@ team's shared ``AgentState`` (shared_state.py: review_status, final_answer,
 retrieved_documents, draft_answer, citations, review_feedback) and the early
 prototype keys (verdict, answer, evidence, draft), so the UI keeps working
 while modules are integrated.
-It never stores questions or answers outside the current browser session, but
-questions are sent to Groq for the research agent's LLM.
+The workflow can save server-side JSON logs and sends in-scope questions to
+Groq. This module keeps the current result in session state so the analyst
+can optionally rate it after it has been displayed.
 """
 import re
 
 import streamlit as st
 
+from feedback_log import save_analyst_rating
 from pipeline import build_workflow, supported
 
 # ---------------------------------------------------------------------------
@@ -167,7 +169,13 @@ def show_review_trace(result):
 
 
 def run(question):
-    result = normalize(workflow().invoke({"question": question}))
+    """Run the graph on a new question and retain the result across UI reruns."""
+    state = workflow().invoke({"question": question})
+    st.session_state["completed_run"] = (question, normalize(state), state.get("log_path"))
+
+
+def show_result(question, result, log_path):
+    """Display the reviewed answer before offering post-answer feedback."""
     st.divider()
     st.markdown(f"**Question:** {question}")
     show_verdict(result["verdict"])
@@ -182,6 +190,21 @@ def run(question):
         show_sources(result["evidence"])
     if result["verdict"] in (*STATUS_TO_VERDICT.values(), "partially supported"):
         show_review_trace(result)
+    if log_path and result["verdict"] != "outside scope":
+        # A run path returned by the graph ties the form to the displayed answer.
+        # No form is shown when logging is disabled.
+        with st.form(f"rating:{log_path}"):
+            rating = st.radio("Was this response helpful?", ("Yes", "Needs improvement"), index=None)
+            if st.form_submit_button("Save feedback"):
+                if rating is None:
+                    st.info("Select a rating first.")
+                else:
+                    try:
+                        save_analyst_rating(log_path, "helpful" if rating == "Yes" else "needs_improvement")
+                    except OSError:
+                        st.error("Feedback could not be saved. Please try again.")
+                    else:
+                        st.success("Feedback saved.")
 
 
 # ---------------------------------------------------------------------------
@@ -202,7 +225,8 @@ with st.sidebar:
     st.markdown(
         "**Privacy.** Questions are sent to an external LLM service (Groq) to "
         "write the summary. Each run, including the question, is saved as a JSON "
-        "review log on the server so the team can evaluate the reviewer's feedback. "
+        "review log when logging is enabled. Optional ratings are saved separately "
+        "for offline review. "
         "Do not include names, contact details, or health records."
     )
     st.markdown(
@@ -231,6 +255,7 @@ with st.form("research"):
     submitted = st.form_submit_button("Search and review", type="primary")
 
 if submitted:
+    st.session_state.pop("completed_run", None)
     question = question.strip()
     if not question:
         st.warning("Please type a research question.")
@@ -243,3 +268,6 @@ if submitted:
         run(question)
 elif pending := st.session_state.pop("pending", None):
     run(pending)
+
+if completed := st.session_state.get("completed_run"):
+    show_result(*completed)

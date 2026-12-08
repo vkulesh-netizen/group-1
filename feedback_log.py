@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SCHEMA_VERSION = "1.0"
+ANALYST_RATINGS = ("helpful", "needs_improvement")
 
 
 def chat_log(messages):
@@ -70,5 +71,29 @@ def write_log(log_dir, state, max_revisions):
     folder.mkdir(parents=True, exist_ok=True)
     stamp = document["created_at"][:19].replace(":", "").replace("-", "")
     path = folder / f"run-{stamp}Z-{document['run_id']}.json"
-    path.write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_json(path, document)
     return str(path)
+
+
+def write_json(path, document):
+    """Publish complete JSON files so the offline reader sees complete records."""
+    temporary = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(document, indent=2, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def save_analyst_rating(log_path, rating):
+    """Store one optional post-answer rating next to a completed run's QA log.
+
+    The sidecar leaves existing version 1.0 logs readable. Resubmitting updates
+    the same rating rather than counting one analyst action as multiple runs.
+    """
+    if rating not in ANALYST_RATINGS:
+        raise ValueError("Unknown analyst rating")
+    path = Path(log_path)
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    write_json(path.with_suffix(".rating.json"), {"rating": rating})

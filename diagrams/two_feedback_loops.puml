@@ -1,0 +1,31 @@
+@startuml TwoFeedbackLoops
+title Sleep Health Research - Two feedback loops
+skinparam shadowing false
+|During the request|
+start
+:Analyst submits a question;
+if (General sleep research?) then (Yes)
+  :Research Worker retrieves CDC passages and drafts an answer;
+  :Reflective Worker checks citations and lexical support;
+  if (Gaps found?) then (Yes)
+    :Router sends gap-specific feedback for one revision;
+    :Research Worker revises and Reflective Worker checks again;
+  endif
+  :Router publishes supported claims or reports evidence limits;
+  :Save QA trace and outcome to JSON if logging is enabled;
+  :Streamlit displays the response;
+  |After the response|
+  if (Analyst chooses to rate and logging is enabled?) then (Yes)
+    :Save rating to the run's JSON sidecar;
+  endif
+  :Team runs offline reflection on saved runs and ratings;
+  :Rank improvements using weighted utility;
+  :Team reviews and can test approved updates for future runs;
+  stop
+else (No)
+  |During the request|
+  :Save QA trace and scope outcome if logging is enabled;
+  :Streamlit displays scope guidance;
+  stop
+endif
+@enduml
