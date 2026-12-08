@@ -13,12 +13,15 @@ package "Presentation Layer" {
 
 package "Orchestration Layer - LangGraph (pipeline.py)" {
   component "Planner / Router\nselect()  scope check\nroute_after_review()  next step" as Router
+  component "Coordinator\nTyped worker plan" as Coordinator
+  component "Delegator\nLangGraph Send" as Delegator
   component "Scope Reply" as Scope
   component "Publish /\nReport Limits" as Final
 }
 
 package "Agent Layer (workers)" {
   component "Research Worker\nresearch_agent.py\nLangChain agent" as Research
+  component "Catalog Coverage Worker" as Coverage
   component "Reflective Worker\nreflect_agent.py\ndeterministic reviewer" as Reflect
 }
 
@@ -39,9 +42,12 @@ cloud "Groq LLM\nopenai/gpt-oss-20b" as LLM
 cloud "CDC About Sleep\nSource Reference" as CDC
 
 User --> UI : General sleep question
-UI --> Router : invoke({question})
-Router --> Scope : Out of scope
-Router --> Research : In scope (attempt 0)
+UI --> Coordinator : Request
+Coordinator --> Delegator : Typed worker plan
+Delegator --> Scope : No worker assignments
+Delegator --> Research : Initial drafting task
+Delegator --> Coverage : Parallel catalog task
+Coverage --> Reflect : Join before QA
 Research --> LLM : Prompt + tool results
 Research --> RAG : Keyword query
 RAG --> DB : Binary-vector search

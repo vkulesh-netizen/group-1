@@ -2,6 +2,7 @@
 title Offline reflection and planned adaptation
 skinparam shadowing false
 start
+:Load baseline or team-selected ranking weights;
 :Read completed QA logs and optional analyst ratings;
 :Count each gap once per run;
 :Identify QA gaps still present on the final attempt;
@@ -9,16 +10,21 @@ start
 if (Any gaps or flags?) then (Yes)
   :Rank recommendations by weighted utility;
   note right
-    Affected runs + 2 x unresolved runs
-    + analyst-flagged runs in the category
+    Baseline: 1 x affected + 2 x unresolved
+    + 1 x analyst-flagged
   end note
+  if (At least three runs with actionable feedback?) then (Yes)
+    :Propose a bounded normalized weight update;
+  else (No)
+    :Keep collecting feedback for weight adaptation;
+  endif
   :Print aggregate JSON report;
   partition "Team review (manual)" {
     :Review leading recommendations and sample cases;
     if (Enough evidence to propose a change?) then (Yes)
-      :Test a candidate prompt, retrieval, or corpus change;
+      :Evaluate a candidate weight profile or content change;
       if (Regressions pass and team approves?) then (Yes)
-        :Release the approved change for future runs;
+        :Select the approved profile or release the content change;
       else (No)
         :Keep the active version;
       endif

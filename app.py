@@ -95,6 +95,7 @@ def normalize(state):
             "feedback": "",
             "limits": state.get("limits", []),
             "revisions": state.get("revision_count", 0),
+            "coverage_topics": state.get("coverage_topics", []),
         }
     status = state.get("review_status")
     verdict = STATUS_TO_VERDICT.get(status, "review unavailable")
@@ -141,8 +142,8 @@ def show_review_trace(result):
     """Explainability: show what the reflective agent compared."""
     with st.expander("How was this answer reviewed?"):
         st.markdown(
-            "1. **Router** checked that the question is about sleep and asks for no "
-            "personal medical advice.\n"
+            "1. **Coordinator** checked scope. The **Delegator** assigned drafting "
+            "and a catalog coverage check in parallel.\n"
             "2. **Research agent** (an LLM) called the ChromaDB retrieval tool and "
             "wrote a short summary, citing a passage for every sentence.\n"
             "3. **Reflective agent** checked that most words in every draft sentence "
@@ -151,6 +152,8 @@ def show_review_trace(result):
             "with the reviewer's instructions, or report what the evidence supports."
         )
         st.caption(f"Revisions after review: {result.get('revisions', 0)} of 1 allowed.")
+        topics = ", ".join(result.get("coverage_topics", [])) or "No keyword matches"
+        st.caption(f"Catalog topic hints: {topics}. The cited passages below come from the retrieval tool.")
         evidence = {item["id"]: item["text"] for item in result.get("evidence", [])}
         rows = [
             {

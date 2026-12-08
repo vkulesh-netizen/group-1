@@ -51,6 +51,9 @@ class ResearchTests(WorkflowTest):
         self.assertEqual(result["verdict"], "evidence matched")
         self.assertIn("[habits]", result["answer"])
         self.assertEqual(result["revision_count"], 0)
+        self.assertEqual(result["plan"]["workers"], ["initial_research", "coverage"])
+        self.assertIn("habits", result["coverage_topics"])
+        self.assertEqual(self.log["coverage_topics"], result["coverage_topics"])
 
     def test_bedtime_question_without_sleep_word(self):
         result = self.run_workflow("What bedtime habits does CDC recommend?", search("bedtime habits"), AIMessage(HABITS))
@@ -60,6 +63,8 @@ class ResearchTests(WorkflowTest):
     def test_outside_scope(self):
         result = self.run_workflow("What sleep medication should I take?")
         self.assertEqual(result["verdict"], "outside scope")
+        self.assertEqual(result["plan"]["workers"], [])
+        self.assertNotIn("coverage_topics", result)
         self.assertEqual(self.log["exchanges"][0]["decision"], "scope_reply")
 
 

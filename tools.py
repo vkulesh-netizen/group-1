@@ -39,6 +39,17 @@ def vector(words, vocabulary):
     return [float(word in words) for word in vocabulary]
 
 
+def catalog_topics(question):
+    """Match question keywords to catalog labels for the coverage worker.
+
+    This tool reads only catalog tags. Its results describe the search scope
+    and never count as passages supporting an answer.
+    """
+    query = tokens(question) - {"sleep", "health"}
+    return [topic for topic, (keywords, _) in CORPUS.items()
+            if query & (tokens(keywords) - {"sleep", "health"})]
+
+
 def build_retrieval_tool():
     """Index the curated CDC passages in ChromaDB and return the retrieval tool."""
     vocabulary = sorted(tokens(" ".join(keywords for keywords, _ in CORPUS.values())))

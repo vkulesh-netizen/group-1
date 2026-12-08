@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from feedback_log import save_analyst_rating, write_json
-from offline_reflection import analyze
+from offline_reflection import BASE_WEIGHTS, analyze, load_weights
 
 
 class OfflineReflectionTests(unittest.TestCase):
@@ -43,3 +43,23 @@ class OfflineReflectionTests(unittest.TestCase):
     def test_empty_history(self):
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(analyze(folder)["priorities"], [])
+
+    def test_candidate_requires_a_batch_and_is_used_only_when_selected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            for number in range(3):
+                write_json(folder / f"run-{number}.json", {
+                    "schema_version": "1.0",
+                    "feedback": [{"gap": "low_support", "attempt": 1}],
+                    "outcome": {"revision_count": 1},
+                })
+                report = analyze(folder)
+                if number < 2:
+                    self.assertIsNone(report["candidate_weights"])
+            candidate = report["candidate_weights"]
+            self.assertAlmostEqual(sum(candidate.values()), 1)
+            self.assertEqual(report, analyze(folder))
+            self.assertEqual(report["active_weights"], BASE_WEIGHTS)
+            profile = folder / "candidate.json"
+            write_json(profile, candidate)
+            self.assertEqual(analyze(folder, load_weights(profile))["active_weights"], candidate)

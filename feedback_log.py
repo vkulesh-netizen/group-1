@@ -49,6 +49,7 @@ def build_log(state, max_revisions, run_id=None, created_at=None):
     ]
     return {
         "schema_version": SCHEMA_VERSION,
+        **({"coverage_topics": state["coverage_topics"]} if "coverage_topics" in state else {}),
         "run_id": run_id or uuid.uuid4().hex[:12],
         "created_at": created_at or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "question": state["question"],

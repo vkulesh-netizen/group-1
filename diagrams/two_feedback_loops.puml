@@ -3,9 +3,14 @@ title Sleep Health Research - Two feedback loops
 skinparam shadowing false
 |During the request|
 start
-:Analyst submits a question;
+:Analyst submits a question to the Coordinator;
 if (General sleep research?) then (Yes)
-  :Research Worker retrieves CDC passages and drafts an answer;
+  :Delegator sends typed assignments;
+  fork
+    :Research Worker retrieves CDC passages and drafts an answer;
+  fork again
+    :Coverage Worker checks catalog topic hints;
+  end fork
   :Reflective Worker checks citations and lexical support;
   if (Gaps found?) then (Yes)
     :Router sends gap-specific feedback for one revision;
@@ -19,7 +24,8 @@ if (General sleep research?) then (Yes)
     :Save rating to the run's JSON sidecar;
   endif
   :Team runs offline reflection on saved runs and ratings;
-  :Rank improvements using weighted utility;
+  :Rank improvements using the active weight profile;
+  :Propose normalized candidate weights when enough feedback exists;
   :Team reviews and can test approved updates for future runs;
   stop
 else (No)

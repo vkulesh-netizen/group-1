@@ -1,8 +1,8 @@
 """Orchestration layer: the LangGraph sleep-health research workflow.
 
 Layers
-  Orchestration (this file)  Planner/Router: select() for scope and
-                             route_after_review() for the next step after review.
+  Orchestration (this file)  Coordinator: scope and typed worker plan.
+                             Delegator: Send assignments and review routing.
   Agent layer                research_agent.py (Research Worker, LLM)
                              reflect_agent.py  (Reflective Worker, deterministic)
   Tool layer                 tools.py (retrieval tool + ChromaDB)
@@ -26,12 +26,13 @@ import re
 
 from langchain.agents import create_agent
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
 
 from feedback_log import chat_log, write_log
 from reflect_agent import feedback_message, limits_of, review_draft, supported  # noqa: F401  (supported is used by app.py)
 from research_agent import SYSTEM_PROMPT, make_llm, run_research_agent
 from shared_state import ResearchState
-from tools import SOURCE, build_retrieval_tool, tokens  # noqa: F401  (SOURCE kept for importers)
+from tools import SOURCE, build_retrieval_tool, catalog_topics, tokens  # noqa: F401
 
 MAX_REVISIONS = 1
 DEFAULT_LOG_DIR = "logs"
@@ -45,6 +46,28 @@ def select(state):
         question,
     )
     return "research" if tokens(question) & {"sleep", "bedtime"} and not personal else "scope_reply"
+
+
+def coordinate(state):
+    """Plan the approved workers with typed routing data and a scope guard."""
+    workers = ["initial_research", "coverage"] if select(state) == "research" else []
+    return {"plan": {"workers": workers}}
+
+
+def delegate(state):
+    """Dispatch independent workers in parallel using the Week 12 Send pattern.
+
+    Only the Research Worker calls Groq. The coverage task uses the local
+    topic catalog and writes a separate result field, so no worker can
+    overwrite another worker's results in the parallel step.
+    """
+    workers = state["plan"]["workers"]
+    return [Send(worker, {"question": state["question"]}) for worker in workers] or "scope_reply"
+
+
+def coverage(state):
+    """Find catalog topic hints for transparency, without producing evidence."""
+    return {"coverage_topics": catalog_topics(state["question"])}
 
 
 def route_after_review(state):
@@ -166,11 +189,17 @@ def build_workflow(llm=None, log_dir=None):
         return {"log_path": write_log(log_dir, state, MAX_REVISIONS) if log_dir else ""}
 
     graph = StateGraph(ResearchState)
-    for name, node in [("research", research), ("reflect", reflect), ("revise", revise),
+    for name, node in [("coordinate", coordinate), ("initial_research", research),
+                       ("coverage", coverage), ("research", research),
+                       ("reflect", reflect), ("revise", revise),
                        ("publish", publish), ("report_limits", report_limits),
                        ("scope_reply", scope_reply), ("record", record)]:
         graph.add_node(name, node)
-    graph.add_conditional_edges(START, select, {"research": "research", "scope_reply": "scope_reply"})
+    graph.add_edge(START, "coordinate")
+    graph.add_conditional_edges("coordinate", delegate, ["initial_research", "coverage", "scope_reply"])
+    # A list of start nodes creates a join: QA sees the merged results once.
+    # A revision runs only the writer and reuses the original coverage result.
+    graph.add_edge(["initial_research", "coverage"], "reflect")
     graph.add_edge("research", "reflect")
     graph.add_conditional_edges("reflect", route_after_review,
                                 {"publish": "publish", "revise": "revise", "report_limits": "report_limits"})

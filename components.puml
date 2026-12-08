@@ -16,6 +16,7 @@ package "Presentation" {
 package "Orchestration (LangGraph)" {
   interface "IWorkflow" as IW
   component "LangGraph router" as Router
+  component "Coordinator and Send Delegator" as Planner
   component "Scope Reply" as Scope
 }
 
@@ -23,6 +24,7 @@ package "Agent layer" {
   interface "IResearch" as IR
   component "Research worker" as Research
   interface "IReflection" as IF
+  component "Coverage worker" as Coverage
   component "Reflective worker" as Reflect
 }
 
@@ -42,7 +44,9 @@ artifact "Prioritized recommendations" as Report
 cloud "Groq LLM" as LLM
 
 ' Interfaces provided by each component
-IW - Router
+IW - Planner
+Planner --> Router : Route reviewed output
+Planner --> Coverage : Parallel catalog check
 IR - Research
 IF - Reflect
 IRT - RAG
@@ -52,7 +56,8 @@ IL - Logger
 ' Connections with data labels
 Analyst --> Streamlit : Health inquiry
 Streamlit ..> IW : Question
-Router ..> IR : Supported question\n(+ reviewer instructions\non revision)
+Planner ..> IR : Draft task
+Router ..> IR : Revision task\n(+ reviewer instructions\non revision)
 Research ..> IRT : Search query
 RAG ..> IV : Vector search
 ChromaDB --> RAG : Relevant passages

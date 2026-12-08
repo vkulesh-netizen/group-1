@@ -6,10 +6,14 @@ The report contains aggregate counts and recommendations for team review.
 """
 import argparse
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
 from feedback_log import ANALYST_RATINGS, SCHEMA_VERSION
+
+BASE_WEIGHTS = {"frequency": 0.25, "unresolved": 0.5, "analyst_flags": 0.25}
+MIN_FEEDBACK_RUNS = 3
 
 RECOMMENDATIONS = {
     "no_evidence": "Review corpus coverage and retrieval keywords using approved sources.",
@@ -29,13 +33,39 @@ def read_record(path):
     return record if isinstance(record, dict) else None
 
 
-def analyze(log_dir):
-    """Group QA gaps by type and prioritize improvements across past runs."""
+def propose_weights(active, signals):
+    """Return a normalized candidate using one bounded update per batch.
+
+    Week 11 separates feedback collection from adjustment. Signals here
+    indicate what needs review, so stronger signals increase the corresponding
+    priority by up to 10%. Re-reading the same batch with the same active
+    profile gives the same candidate. The command never activates it.
+    """
+    adjusted = {key: weight * (1 + 0.1 * signals[key]) for key, weight in active.items()}
+    total = sum(adjusted.values())
+    return {key: value / total for key, value in adjusted.items()}
+
+
+def load_weights(path):
+    """Accept only a complete, positive, normalized profile."""
+    weights = read_record(path)
+    if (weights is None or weights.keys() != BASE_WEIGHTS.keys()
+            or any(type(value) not in (int, float) or not 0 < value < 1
+                   for value in weights.values())
+            or not math.isclose(sum(weights.values()), 1.0)):
+        raise ValueError("Expected a JSON object with three positive weights summing to 1.")
+    return weights
+
+
+def analyze(log_dir, weights=None):
+    """Group QA gaps and analyst ratings, then score and propose a profile."""
+    weights = BASE_WEIGHTS if weights is None else weights
     affected = Counter()
     unresolved = Counter()
     flagged = Counter()
     ratings = Counter()
     reviewed = skipped = 0
+    feedback_runs = unresolved_runs = flagged_runs = qa_gap_runs = 0
 
     for path in sorted(Path(log_dir).glob("run-*.json")):
         if path.name.endswith(".rating.json"):
@@ -71,15 +101,20 @@ def analyze(log_dir):
             # A rating describes the final displayed outcome and does not
             # diagnose the cause. Keep it separate from the QA categories.
             flagged.update(gaps)
+        feedback_runs += bool(gaps)
+        qa_gap_runs += bool(gaps - {"analyst_flagged"})
+        unresolved_runs += bool(remaining)
+        flagged_runs += rating == "needs_improvement"
         affected.update(gaps)
         unresolved.update(remaining)
 
     priorities = []
     for gap, count in affected.items():
-        # Lab 10 weighted utility: frequency gives the base priority.
-        # An unresolved QA gap weighs twice as much as one base occurrence.
-        # Each analyst flag contributes one additional point.
-        utility = count + 2 * unresolved[gap] + flagged[gap]
+        # Scale normalized weights by four to retain the original score with
+        # the baseline profile (one point, two points, one point).
+        utility = 4 * (weights["frequency"] * count
+                       + weights["unresolved"] * unresolved[gap]
+                       + weights["analyst_flags"] * flagged[gap])
         priorities.append({
             "category": gap,
             "affected_runs": count,
@@ -92,6 +127,13 @@ def analyze(log_dir):
         "reviewed_runs": reviewed,
         "skipped_runs": skipped,
         "analyst_ratings": dict(ratings),
+        "active_weights": weights,
+        "feedback_runs": feedback_runs,
+        "candidate_weights": propose_weights(weights, {
+            "frequency": qa_gap_runs / feedback_runs,
+            "unresolved": unresolved_runs / feedback_runs,
+            "analyst_flags": flagged_runs / feedback_runs,
+        }) if feedback_runs >= MIN_FEEDBACK_RUNS else None,
         "priorities": sorted(priorities, key=lambda row: (-row["priority"], row["category"])),
     }
 
@@ -99,8 +141,26 @@ def analyze(log_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--log-dir", type=Path, default=Path("logs"))
+    parser.add_argument("--profile", type=Path, help="Use a team-approved weights JSON file.")
+    parser.add_argument("--write-candidate", type=Path, help="Save a candidate JSON file for team review.")
     args = parser.parse_args()
-    print(json.dumps(analyze(args.log_dir), indent=2))
+    try:
+        weights = load_weights(args.profile) if args.profile else BASE_WEIGHTS
+    except ValueError as exc:
+        parser.error(str(exc))
+    if (args.profile and args.write_candidate
+            and args.profile.resolve() == args.write_candidate.resolve()):
+        parser.error("Choose a separate file for the candidate profile.")
+    report = analyze(args.log_dir, weights)
+    if args.write_candidate and report["candidate_weights"] is not None:
+        try:
+            # Exclusive creation protects earlier candidates and approved
+            # profiles even when two offline reviews run concurrently.
+            with args.write_candidate.open("x", encoding="utf-8") as stream:
+                json.dump(report["candidate_weights"], stream, indent=2)
+        except OSError as exc:
+            parser.error(str(exc))
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":

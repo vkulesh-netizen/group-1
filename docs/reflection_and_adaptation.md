@@ -7,6 +7,8 @@ a JSON feedback record, and diagrams that correspond to the implementation.
 | Stage | Python entry point | Result |
 |---|---|---|
 | Scope selection and live routing | `pipeline.select` and `route_after_review` | Scope reply, publish, revise once, or report limits |
+| CWD planning and dispatch | `pipeline.coordinate` and `delegate` | Typed plan and parallel LangGraph assignments |
+| Coverage check | `pipeline.coverage` and `tools.catalog_topics` | Topic hints from catalog tags |
 | Online quality assurance | `reflect_agent.review_draft` | Citation checks, lexical support, gaps and instructions |
 | Immediate adaptation | `pipeline.revise` | Research gets gap-specific instructions for one more attempt |
 | Post-answer feedback | `app.show_result` and `feedback_log.save_analyst_rating` | Optional rating in a JSON sidecar keyed to the run |
@@ -33,6 +35,27 @@ with JSON recording the analyst response for a later run of the analyzer.
 The offline activity diagram also adapts the review gate from Lab 11 Lab 2.
 The team looks for sufficient evidence, tests a candidate change, and approves
 it before release.
+
+**Week 11 Labs 1 and 2.** Persistent JSON logs feed sequential stages for
+collecting feedback, ranking improvements, and proposing a normalized weight
+profile. Three distinct runs with a QA gap or a needs-improvement flag are
+required before a proposal. Each criterion gets a multiplier from 1.00 to
+1.10 based on its share of those runs, followed by normalization. The initial
+profile is 0.25 frequency, 0.50 unresolved gaps, and 0.25 analyst flags.
+Selecting an approved profile is explicit. Running the report again against
+the same data and active profile gives the same candidate. This implements
+the Lab 2 role separation in the project's existing LangGraph/Python stack.
+
+**Week 11 Lab 3.** The transparency panel identifies the catalog lookup,
+retrieved passages, model-generated draft, and deterministic checks. Topic
+hints describe the catalog. Only passage IDs returned by retrieval qualify
+as evidence.
+
+**Week 12 CWD Lab.** The Coordinator writes a typed plan, the Delegator sends
+two initial assignments, and LangGraph joins their separate state updates
+before QA. Scope replies skip the workers. A revision repeats drafting
+and QA while keeping the catalog result. Local JSON records provide a
+trace of model messages, tool calls, coverage hints, and review decisions.
 
 ## Demo
 

@@ -14,7 +14,7 @@ The research agent needs a Groq API key (free at https://console.groq.com). Crea
 
 The unit tests replace the LLM with a scripted stand-in and run without a key. One extra test calls Groq and is skipped when no key is set. No embedding download is needed.
 
-The prototype indexes four curated paraphrases from CDC About Sleep in an in-memory Chroma collection. Binary term vectors support small, transparent retrieval. The research worker is a LangChain agent that calls the retrieval tool and writes a short summary citing a passage for every sentence. The reflective worker checks each sentence against the passage it cites and, for every gap, writes an instruction for the research worker. LangGraph controls routing: after a review it publishes, sends the draft back once with those instructions, or reports what the evidence supports and where it falls short.
+The prototype indexes four curated paraphrases from CDC About Sleep in an in-memory Chroma collection. The Coordinator checks scope and produces a typed plan. The LangGraph Delegator uses `Send` to run drafting and a catalog coverage check in parallel. The research agent uses the retrieval tool and writes a cited draft. The coverage worker uses the catalog tool and returns topic hints. Once both finish, the Reflective Worker checks the cited claims. The router publishes, requests one revision, or reports evidence limits.
 
 Each run is logged to `logs/run-*.json` (git-ignored; schema in `schemas/feedback_log.schema.json`, example in `docs/feedback_log_example.json`). Set `FEEDBACK_LOG_DIR=` (empty) in `.env` to turn logging off.
 
@@ -27,6 +27,15 @@ and [offline workflow](diagrams/offline_reflection.puml) show how the two loops
 connect. For the demo, use the [two feedback loops diagram](diagrams/rendered/TwoFeedbackLoops.png).
 See [reflection and adaptation](docs/reflection_and_adaptation.md) for
 the Lab 10 and 11 mapping and demo steps.
+
+Week 11 profile demo (requires at least three saved runs with QA gaps or analyst
+flags):
+
+    py -3.13 offline_reflection.py --log-dir logs --write-candidate candidate-weights.json
+    py -3.13 offline_reflection.py --log-dir logs --profile candidate-weights.json
+
+Use the second command only after team review. Profiles change the ranking of
+offline recommendations. The live answer continues to use the citation QA workflow.
 
 Code layers: `app.py` (presentation), `pipeline.py` (orchestration), `research_agent.py` and `reflect_agent.py` (agent layer), `tools.py` and `feedback_log.py` (tool layer).
 

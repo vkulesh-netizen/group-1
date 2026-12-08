@@ -11,6 +11,7 @@
     "run_id": {"type": "string"},
     "created_at": {"type": "string", "description": "UTC time in ISO 8601"},
     "question": {"type": "string"},
+    "coverage_topics": {"type": "array", "items": {"type": "string"}},
     "max_revisions": {"type": "integer", "minimum": 0},
     "exchanges": {
       "type": "array",
