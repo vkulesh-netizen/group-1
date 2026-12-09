@@ -1,0 +1,15 @@
+digraph Coverage {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.3, ranksep=0.3, pad=0.2,
+         label="Coverage Worker workflow", labelloc=t, fontsize=14];
+  node [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#F3F3F3", color="#666666"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#555555"];
+  start [shape=circle, label="", width=0.22, style=filled, fillcolor=black];
+  stop  [shape=doublecircle, label="", width=0.18, style=filled, fillcolor=black];
+  a [label="Receive question via Send(coverage)"];
+  b [label="stems(question) minus stop words\nand the generic words sleep / health"];
+  d [shape=diamond, label="Word matches a\ncatalog tag?", fillcolor="#FFFFFF", fontsize=9];
+  e [label="Collect matching topic labels\n(duration · quality · habits · benefits)"];
+  f [label="coverage_topics = []"];
+  g [label="Write coverage_topics to state\n(hints only, never counted as evidence)"];
+  start -> a -> b -> d; d -> e [label="yes"]; d -> f [label="no"]; e -> g; f -> g; g -> stop;
+}

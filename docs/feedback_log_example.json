@@ -1,7 +1,10 @@
 {
   "schema_version": "1.0",
+  "coverage_topics": [
+    "habits"
+  ],
   "run_id": "example0001",
-  "created_at": "2026-11-27T16:00:00+00:00",
+  "created_at": "2026-12-08T15:00:00+00:00",
   "question": "What sleep habits does CDC suggest?",
   "max_revisions": 1,
   "exchanges": [
@@ -116,7 +119,7 @@
             {
               "name": "retrieve_sleep_evidence",
               "args": {
-                "query": "bedtime habits"
+                "query": "sleep habits"
               }
             }
           ]

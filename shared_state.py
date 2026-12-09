@@ -5,7 +5,7 @@ LangGraph passes one ResearchState between the nodes for each question.
 complete exchange can be written to the JSON feedback log at the end.
 """
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 
 class EvidenceRecord(TypedDict):
@@ -35,8 +35,16 @@ class Review(TypedDict):
     gaps: list[ClaimReview]
 
 
+class CoordinatorPlan(TypedDict):
+    """Explicit worker assignments consumed by the Week 12 delegator."""
+
+    workers: list[Literal["initial_research", "coverage"]]
+
+
 class ResearchState(TypedDict, total=False):
     question: str
+    plan: CoordinatorPlan
+    coverage_topics: list[str]
     evidence: list[EvidenceRecord]
     draft: list[DraftRecord]
     review: Review

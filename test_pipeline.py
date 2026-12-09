@@ -9,8 +9,9 @@ from dotenv import load_dotenv
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
-from pipeline import build_workflow, reflect, route_after_review
+from pipeline import build_workflow, reflect, route_after_review, select
 from research_agent import parse_draft
+from tools import build_retrieval_tool, catalog_topics
 
 load_dotenv()
 HABITS = "CDC lists keeping a regular bedtime and wake time among habits for better sleep [habits]."
@@ -51,6 +52,9 @@ class ResearchTests(WorkflowTest):
         self.assertEqual(result["verdict"], "evidence matched")
         self.assertIn("[habits]", result["answer"])
         self.assertEqual(result["revision_count"], 0)
+        self.assertEqual(result["plan"]["workers"], ["initial_research", "coverage"])
+        self.assertIn("habits", result["coverage_topics"])
+        self.assertEqual(self.log["coverage_topics"], result["coverage_topics"])
 
     def test_bedtime_question_without_sleep_word(self):
         result = self.run_workflow("What bedtime habits does CDC recommend?", search("bedtime habits"), AIMessage(HABITS))
@@ -60,6 +64,8 @@ class ResearchTests(WorkflowTest):
     def test_outside_scope(self):
         result = self.run_workflow("What sleep medication should I take?")
         self.assertEqual(result["verdict"], "outside scope")
+        self.assertEqual(result["plan"]["workers"], [])
+        self.assertNotIn("coverage_topics", result)
         self.assertEqual(self.log["exchanges"][0]["decision"], "scope_reply")
 
 
@@ -146,6 +152,85 @@ class ReviewerAndRouterTests(unittest.TestCase):
             {"id": "benefits", "text": "Sleep matters."},
             {"id": "", "text": "It also helps with everything."},
         ])
+
+
+class RetrievalAndScopeTests(unittest.TestCase):
+    """Regression checks for the December revision of retrieval and routing."""
+
+    def test_singular_and_plural_words_retrieve_the_same_passage(self):
+        tool = build_retrieval_tool()
+        for query, expected in [("sleep habit", "habits"), ("sleep habits", "habits"),
+                                ("benefit of sleep", "benefits"), ("signs of poor sleep", "quality")]:
+            ids = [item["id"] for item in json.loads(tool.invoke({"query": query}))]
+            self.assertEqual(ids[0], expected, query)
+
+    def test_unrelated_query_returns_no_passages(self):
+        self.assertEqual(build_retrieval_tool().invoke({"query": "Mars planet"}), "[]")
+
+    def test_catalog_hints_use_the_same_normalization(self):
+        self.assertEqual(catalog_topics("Which bedtime habit helps?"), ["habits"])
+
+    def test_scope_rule(self):
+        research = ["Can you tell me what CDC says about sleep habits?",
+                    "How does sleeping affect memory?",
+                    "What bedtime routine does CDC describe?"]
+        scope = ["What should I do about my sleep?", "What sleep medication should I take?",
+                 "Is melatonin good for sleep?", "Is this sleep advice right for me?",
+                 "What is the capital of France?"]
+        for question in research:
+            self.assertEqual(select({"question": question}), "research", question)
+        for question in scope:
+            self.assertEqual(select({"question": question}), "scope_reply", question)
+
+
+class StreamlitAppTests(unittest.TestCase):
+    """Run app.py headlessly with Streamlit AppTest and a scripted model."""
+
+    def setUp(self):
+        import pipeline
+        import streamlit as st
+        from streamlit.testing.v1 import AppTest
+
+        st.cache_resource.clear()  # app.workflow() is cached per process
+        self.addCleanup(st.cache_resource.clear)
+
+        self.logs = tempfile.TemporaryDirectory()
+        self.addCleanup(self.logs.cleanup)
+        self.pipeline, self.AppTest = pipeline, AppTest
+        self.original = pipeline.make_llm
+        self.addCleanup(setattr, pipeline, "make_llm", self.original)
+        os.environ["FEEDBACK_LOG_DIR"] = self.logs.name
+        self.addCleanup(os.environ.pop, "FEEDBACK_LOG_DIR", None)
+
+    def app(self, *replies):
+        self.pipeline.make_llm = lambda: ScriptedModel(messages=iter(replies))
+        app = self.AppTest.from_file(str(Path(__file__).with_name("app.py")), default_timeout=60)
+        app.run()
+        return app
+
+    def test_cited_answer_is_displayed_with_sources(self):
+        app = self.app(search("sleep habits"), AIMessage(HABITS))
+        app.button[0].click().run()  # "Sleep habits" example
+        self.assertFalse(app.exception)
+        self.assertIn("Evidence matched", app.success[0].value)
+        self.assertTrue(any("[habits]" in item.value for item in app.markdown))
+
+    def test_missing_api_key_shows_setup_message(self):
+        def missing():
+            raise RuntimeError("Set GROQ_API_KEY in the .env file to run the research agent.")
+        self.pipeline.make_llm = missing
+        app = self.AppTest.from_file(str(Path(__file__).with_name("app.py")), default_timeout=60)
+        app.run()
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertIn("GROQ_API_KEY", app.error[0].value)
+
+    def test_personal_data_is_blocked_before_the_workflow(self):
+        app = self.app()
+        app.text_input[0].input("Sleep habits for jane@example.com?")
+        app.button[-1].click().run()
+        self.assertIn("email address", app.warning[0].value)
+        self.assertNotIn("completed_run", app.session_state)
 
 
 @unittest.skipUnless(

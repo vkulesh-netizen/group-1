@@ -1,0 +1,52 @@
+@startuml interaction
+title UML sequence diagram (Sleep Health Research, Team 1)
+skinparam shadowing false
+actor "Research Analyst" as Analyst
+participant "Streamlit\napp.py" as UI
+participant "Coordinator /\nDelegator" as D
+participant "Research Worker\n(LLM)" as R
+participant "RAG tool" as T
+database "ChromaDB" as DB
+participant "Coverage Worker" as C
+participant "Reflective Worker" as Q
+database "Feedback log\n(JSON)" as L
+Analyst -> UI : question
+UI -> UI : PII check
+UI -> D : invoke({question})
+D -> D : coordinate(): scope rule
+alt in-scope sleep question
+  par draft
+    D -> R : Send(initial_research)
+    R -> T : retrieve_sleep_evidence(query)
+    T -> DB : query(binary vector, top 3)
+    DB --> T : passages + distances
+    T --> R : JSON evidence + citation IDs
+    R -> R : draft 1-3 cited sentences (Groq)
+    R --> D : evidence, draft, messages
+  else inspect catalog
+    D -> C : Send(coverage)
+    C --> D : coverage_topics (hints)
+  end
+  D -> Q : reflect(evidence, draft) [join]
+  Q --> D : review: verdict, claims, gaps + instructions
+  D -> D : route_after_review()
+  opt verdict != pass and revision_count < 1
+    D -> R : revise: feedback = instructions (once)
+    R -> T : retrieve_sleep_evidence(new query)
+    T --> R : evidence
+    R --> D : revised draft (evidence merged)
+    D -> Q : reflect(revised draft)
+    Q --> D : final review
+  end
+  D -> D : publish | report_limits
+else outside scope
+  D -> D : scope_reply
+end
+D -> L : record(): write run-*.json
+D --> UI : final state
+UI --> Analyst : verdict, answer, sources, limits, trace
+opt analyst rates the answer
+  Analyst -> UI : helpful / needs improvement
+  UI -> L : save_analyst_rating()
+end
+@enduml

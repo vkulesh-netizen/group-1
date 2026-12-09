@@ -50,6 +50,8 @@ def make_llm():
 
 def collect_evidence(messages):
     """Gather the passages the retrieval tool actually returned, without duplicates."""
+    # The tool messages carry the actual passages. Read those messages
+    # directly so the model cannot add a source simply by naming its ID.
     evidence = {}
     for message in messages:
         if isinstance(message, ToolMessage) and message.name == "retrieve_sleep_evidence":
@@ -64,6 +66,8 @@ def parse_draft(text):
     A sentence without a citation keeps an empty ID so that the reflective
     worker can flag it as unsupported instead of it being silently dropped.
     """
+    # Convert model text into the claim/citation pairs needed by QA. Preserve
+    # uncited claims so the reviewer can flag them and suggest a correction.
     if text.strip() == NO_EVIDENCE:
         return []
     draft = []

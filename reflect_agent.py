@@ -22,7 +22,7 @@ returns its review to LangGraph, and the router (``route_after_review`` in
 pipeline.py) decides to publish, send the instructions back for one revision,
 or report to the analyst what the evidence supports and where it falls short.
 """
-from tools import tokens
+from tools import stems
 
 SUPPORT_THRESHOLD = 0.6
 ACTIONS = {
@@ -31,12 +31,6 @@ ACTIONS = {
     "citation_not_retrieved": "find_evidence",
     "low_support": "narrow_claim",
 }
-
-
-def stems(text):
-    """Content words with a plural or verb "s" removed, so "habits" matches "habit"."""
-    return {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
-            for w in tokens(text)}
 
 
 def support_ratio(sentence, passage):
@@ -52,6 +46,8 @@ def supported(sentence, passage):
 
 def check_claim(claim, evidence):
     """Review one draft sentence against the evidence it cites."""
+    # Check citation presence and retrieval before comparing words. Each
+    # failed condition gets its own instruction for the possible retry.
     text, citation = claim["text"], claim["id"]
     ratio, gap, instruction = 0.0, None, None
     if not citation:
@@ -86,6 +82,8 @@ def review_draft(evidence_list, draft):
     verdict is "pass" (every claim supported), "revise" (at least one claim has
     a gap) or "insufficient" (no cited draft at all).
     """
+    # Index by passage ID so each claim is compared with the passage it
+    # cites. An empty draft is a review outcome with an actionable gap.
     evidence = {item["id"]: item["text"] for item in evidence_list}
     if not draft:
         retrieved = ", ".join(evidence) or "none"

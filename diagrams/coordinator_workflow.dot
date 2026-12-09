@@ -1,0 +1,40 @@
+// Coordinator / Delegator (Level 1 planner) workflow, as implemented in pipeline.py.
+digraph Coordinator {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.35, ranksep=0.2, pad=0.2,
+         label="Coordinator / Delegator workflow (Level 1 planner)", labelloc=t, fontsize=14];
+  node [fontname="DejaVu Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#F3F3F3", color="#666666", margin="0.1,0.04"];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#555555"];
+  start [shape=circle, label="", width=0.22, style=filled, fillcolor=black];
+  stop  [shape=doublecircle, label="", width=0.18, style=filled, fillcolor=black];
+  d_scope [shape=diamond, label="Sleep term and no\npersonal / medical-\nadvice terms?", fillcolor="#FFFFFF", fontsize=9];
+  d_pass  [shape=diamond, label="Review verdict\n= pass?", fillcolor="#FFFFFF", fontsize=9];
+  d_rev   [shape=diamond, label="revision_count\n< 1?", fillcolor="#FFFFFF", fontsize=9];
+  d_back  [shape=diamond, label="Any supported\nclaim?", fillcolor="#FFFFFF", fontsize=9];
+
+  q      [label="Receive question"];
+  plan   [label="plan.workers =\n[initial_research,\ncoverage]"];
+  noplan [label="plan.workers = []"];
+  send   [label="delegate(): Send()\nboth tasks in parallel"];
+  r      [label="Research Worker:\ncited draft + evidence", fillcolor="#FBF0E8"];
+  c      [label="Coverage Worker:\ntopic hints", fillcolor="#FBF0E8"];
+  join   [label="Join: wait for both results", shape=box, style="filled", fillcolor="#333333", fontcolor=white, height=0.25];
+  refl   [label="Reflective Worker\nreviews each claim", fillcolor="#FBF0E8"];
+  revise [label="revise(): count + 1,\nfeedback = instructions"];
+  r2     [label="Research Worker\nrevises (coverage\nresult reused)", fillcolor="#FBF0E8"];
+  pub    [label="publish():\nevidence matched"];
+  lim    [label="report_limits():\npartially supported"];
+  lim2   [label="report_limits():\ninsufficient evidence /\nunsupported draft"];
+  scope  [label="scope_reply():\noutside scope"];
+  rec    [label="record(): write\nlogs/run-*.json"];
+  ret    [label="Return final state"];
+
+  start -> q -> d_scope;
+  d_scope -> plan [label="yes"]; d_scope -> noplan [label="no"];
+  noplan -> scope -> rec;
+  plan -> send; send -> r; send -> c; r -> join; c -> join; join -> refl -> d_pass;
+  d_pass -> pub [label="yes"]; d_pass -> d_rev [label="no"];
+  d_rev -> revise [label="yes"]; revise -> r2; r2 -> refl [constraint=false, label="  Loop 1"];
+  d_rev -> d_back [label="no"];
+  d_back -> lim [label="yes"]; d_back -> lim2 [label="no"];
+  pub -> rec; lim -> rec; lim2 -> rec; rec -> ret -> stop;
+}

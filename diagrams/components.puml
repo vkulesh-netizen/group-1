@@ -1,0 +1,52 @@
+@startuml components
+title UML component diagram (Sleep Health Research, Team 1)
+skinparam shadowing false
+skinparam componentStyle uml2
+package "Presentation" {
+  component "Streamlit UI\napp.py" as App
+}
+package "Orchestration (Level 1)" {
+  component "Coordinator / Delegator\npipeline.py (LangGraph)" as Pipeline
+  interface IWorkflow
+  Pipeline - IWorkflow
+  artifact "ResearchState\nshared_state.py" as State
+}
+package "Agent layer (Level 2)" {
+  component "Research Worker\nresearch_agent.py" as Research
+  component "Coverage Worker\npipeline.coverage()" as Coverage
+  component "Reflective Worker\nreflect_agent.py" as Reflect
+  interface IResearch
+  interface ICoverage
+  interface IReflection
+  Research - IResearch
+  Coverage - ICoverage
+  Reflect - IReflection
+}
+package "Tool & data layer" {
+  component "Evidence tools\ntools.py" as Tools
+  interface IRetrieval
+  interface ICatalog
+  Tools - IRetrieval
+  Tools - ICatalog
+  database "ChromaDB\ncdc_sleep_v1" as Chroma
+  component "Feedback log\nfeedback_log.py" as Logger
+  interface IFeedbackLog
+  Logger - IFeedbackLog
+  database "JSON logs\nlogs/" as Logs
+  component "Offline review\noffline_reflection.py" as Offline
+}
+cloud "Groq LLM API" as Groq
+App ..> IWorkflow
+Pipeline ..> IResearch
+Pipeline ..> ICoverage
+Pipeline ..> IReflection
+Pipeline ..> State : reads / writes
+Research ..> IRetrieval
+Research ..> Groq : chat + tool calling
+Coverage ..> ICatalog
+Tools ..> Chroma : query top 3
+Pipeline ..> IFeedbackLog : record
+App ..> IFeedbackLog : rating
+Logger ..> Logs : writes
+Offline ..> Logs : reads
+@enduml

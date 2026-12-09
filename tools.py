@@ -31,31 +31,57 @@ STOP = set(
 )
 
 
+GENERIC = {"sleep", "health"}
+
+
 def tokens(text):
     return set(re.findall(r"[a-z]+", text.lower())) - STOP
+
+
+def stems(text):
+    """Content words with a plural or verb "s" removed, so "habit" matches "habits".
+
+    Retrieval, the catalog check and the Reflective Worker all use this same
+    normalization, so a word that matches during review also matches during search.
+    """
+    return {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+            for w in tokens(text)}
 
 
 def vector(words, vocabulary):
     return [float(word in words) for word in vocabulary]
 
 
+def catalog_topics(question):
+    """Match question keywords to catalog labels for the coverage worker.
+
+    This tool reads only catalog tags. Its results describe the search scope
+    and never count as passages supporting an answer.
+    """
+    query = stems(question) - GENERIC
+    return [topic for topic, (keywords, _) in CORPUS.items()
+            if query & (stems(keywords) - GENERIC)]
+
+
 def build_retrieval_tool():
     """Index the curated CDC passages in ChromaDB and return the retrieval tool."""
-    vocabulary = sorted(tokens(" ".join(keywords for keywords, _ in CORPUS.values())))
+    # Give every passage and query the same vocabulary order. A vector entry
+    # is 1 when the term appears and 0 when it does not.
+    vocabulary = sorted(stems(" ".join(keywords for keywords, _ in CORPUS.values())) - GENERIC)
     collection = chromadb.EphemeralClient().get_or_create_collection(
         COLLECTION, configuration={"hnsw": {"space": "cosine"}}
     )
     collection.upsert(
         ids=list(CORPUS),
         documents=[text for _, text in CORPUS.values()],
-        embeddings=[vector(tokens(words), vocabulary) for words, _ in CORPUS.values()],
+        embeddings=[vector(stems(words), vocabulary) for words, _ in CORPUS.values()],
         metadatas=[{"source": SOURCE, "section": key} for key in CORPUS],
     )
 
     @tool
     def retrieve_sleep_evidence(query: str) -> str:
         """Retrieve CDC sleep-health evidence and citation IDs for a research question."""
-        words = tokens(query) - {"sleep", "health"}
+        words = stems(query) - GENERIC
         if not words.intersection(vocabulary):
             return "[]"
         result = collection.query(

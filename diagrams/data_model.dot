@@ -1,0 +1,42 @@
+// Data model: knowledge base, workflow state, run log and rating sidecar.
+digraph DataModel {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.5, ranksep=0.5, pad=0.2,
+         label="Data model: knowledge base, shared state and feedback store", labelloc=t, fontsize=14];
+  node [shape=plain, fontname="DejaVu Sans", fontsize=10];
+  edge [fontname="DejaVu Sans", fontsize=9, color="#555555"];
+  passage [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td bgcolor="#C9DAF0" colspan="2"><b>ChromaDB record</b> (cdc_sleep_v1)</td></tr>
+    <tr><td align="left">id (PK)</td><td align="left">str: duration | quality | habits | benefits</td></tr>
+    <tr><td align="left">document</td><td align="left">str: curated CDC paraphrase</td></tr>
+    <tr><td align="left">embedding</td><td align="left">float[23]: binary term vector</td></tr>
+    <tr><td align="left">metadata.source</td><td align="left">str: CDC URL</td></tr>
+    <tr><td align="left">metadata.section</td><td align="left">str: topic</td></tr></table>>];
+  state [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td bgcolor="#CFE8D7" colspan="2"><b>ResearchState</b> (LangGraph, per question)</td></tr>
+    <tr><td align="left">question</td><td align="left">str</td></tr>
+    <tr><td align="left">plan.workers</td><td align="left">list[initial_research | coverage]</td></tr>
+    <tr><td align="left">coverage_topics</td><td align="left">list[str]</td></tr>
+    <tr><td align="left" port="ev">evidence</td><td align="left">list[{id, text, url}]</td></tr>
+    <tr><td align="left">draft</td><td align="left">list[{id, text}]</td></tr>
+    <tr><td align="left">review</td><td align="left">{verdict, claims[], gaps[]}</td></tr>
+    <tr><td align="left">revision_count · feedback</td><td align="left">int · str</td></tr>
+    <tr><td align="left">verdict · answer · limits</td><td align="left">str · str · list[str]</td></tr>
+    <tr><td align="left" port="tr">trace</td><td align="left">list[dict] (append reducer)</td></tr>
+    <tr><td align="left">log_path</td><td align="left">str</td></tr></table>>];
+  log [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td bgcolor="#F6D9C4" colspan="2"><b>Run log</b> logs/run-&lt;UTC&gt;-&lt;run_id&gt;.json</td></tr>
+    <tr><td align="left">run_id (PK) · created_at</td><td align="left">str · ISO date-time</td></tr>
+    <tr><td align="left">schema_version · max_revisions</td><td align="left">"1.0" · int</td></tr>
+    <tr><td align="left">question · coverage_topics</td><td align="left">str · list[str]</td></tr>
+    <tr><td align="left">exchanges[]</td><td align="left">step, actor, attempt,<br/>messages | review | decision</td></tr>
+    <tr><td align="left">feedback[]</td><td align="left">attempt, claim, citation, support_ratio,<br/>gap, action, instruction</td></tr>
+    <tr><td align="left">outcome</td><td align="left">verdict, revision_count, answer, limits</td></tr></table>>];
+  rating [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+    <tr><td bgcolor="#EAD7EE" colspan="2"><b>Rating sidecar</b> run-….rating.json</td></tr>
+    <tr><td align="left">rating</td><td align="left">helpful | needs_improvement</td></tr></table>>];
+  passage -> state:ev [label="retrieved by tool\n(0..3 per call)"];
+  state:tr -> log [label="record() writes 1"];
+  log -> rating [label="0..1", arrowhead=odiamond, dir=back];
+  { }
+  { }
+}
